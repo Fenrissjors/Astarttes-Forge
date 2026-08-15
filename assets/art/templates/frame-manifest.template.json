@@ -1,37 +1,70 @@
 {
-  "version": "NEXT_APP_VERSION",
-  "chapter": "chapter-slug",
+  "version": "3.0.56",
+  "chapter": "<chapter-key>",
   "frameStandard": "a4-chapter-frame-gold-v1",
   "goldenReference": false,
+  "masterReference": "blood-angels",
+  "masterConformant": false,
   "frames": {
     "a4Portrait": {
-      "asset": "assets/art/chapter-slug/frames/chapter-slug-a4-portrait.png",
-      "pixelSize": [2480, 3508],
-      "physicalSizeMm": [210, 297],
+      "asset": "assets/art/<chapter-key>/frames/<chapter-key>-a4-portrait.png",
+      "pixelSize": [
+        2480,
+        3508
+      ],
+      "physicalSizeMm": [
+        210,
+        297
+      ],
       "safeZone": {
         "x": 0.21,
         "y": 0.15,
         "width": 0.58,
-        "height": 0.70,
-        "minimumTransparency": 0.90
+        "height": 0.7,
+        "minimumTransparency": 0.9
       }
     }
   },
-  "geometryMaster": "a4-chapter-frame-gold-v1",
-  "geometrySpec": "docs/design/A4-CHAPTER-FRAME-GOLD-STANDARD.json",
-  "openingMode": "chapter-native",
-  "layoutLandmarksPx": {
-    "titleTopDecorativeBandStartY": 216,
-    "titleInnerTopEdgeY": 248,
-    "titleBottomBorderStartY": 498,
-    "titleBottomBorderEndY": 529,
-    "bodyOpeningStartsY": 619,
-    "footerOpeningStartsY": 3187,
-    "bodyOpeningLeftXAtY700": 289,
-    "bodyOpeningRightXAtY700": 2192,
-    "midSideInnerLeftXAtY1500": 517,
-    "midSideInnerRightXAtY1500": 1964
+  "geometryMaster": "blood-angels-master-skeleton-v1",
+  "geometrySpec": "docs/design/BLOOD-ANGELS-MASTER-SKELETON-v1.json",
+  "openingMode": "blood-angels-master",
+  "nativeOpening": false,
+  "outerEdgePolicy": "straight-full-bleed-a4",
+  "validationStatus": "PENDING",
+  "validatedFrame": false,
+  "geometryContract": "artwork-geometry-px-v1",
+  "artworkGeometry": {
+    "titleBoxPx": {
+      "x": 380,
+      "y": 259,
+      "width": 1714,
+      "height": 180
+    },
+    "canvasPx": {
+      "width": 2480,
+      "height": 3508
+    },
+    "titlePaddingPx": {
+      "top": 21,
+      "right": 76,
+      "bottom": 21,
+      "left": 76
+    },
+    "titleTypography": {
+      "maxTitlePt": 15.0,
+      "minTitlePt": 8.5,
+      "kickerPt": 6.5,
+      "pointsPt": 9.0,
+      "singleLine": true
+    },
+    "panelBoxPx": {
+      "x": 292,
+      "y": 598,
+      "width": 1896,
+      "bottom": 3490
+    }
   },
-  "nativeOpening": true,
-  "outerEdgePolicy": "straight-full-bleed-a4"
+  "titleOverlayPolicy": "runtime-transparent-only",
+  "chapterNameBakedIn": false,
+  "visibleHelperSurfaceBakedIn": false
 }

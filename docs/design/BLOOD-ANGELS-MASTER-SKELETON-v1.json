@@ -1,0 +1,74 @@
+{
+  "id": "blood-angels-master-skeleton-v1",
+  "version": "3.0.56",
+  "masterChapter": "blood-angels",
+  "masterAsset": "assets/art/blood-angels/frames/blood-angels-a4-portrait.png",
+  "masterAssetSha256": "7877ff571f6de62f1d6205dc6a5155da8c98c9fecfcb7ba062adb1cdd6c0c100",
+  "masterAlphaSha256": "60062d8cef7f606b138f1da93978345234c292c6c4b16a5e37310af16deef068",
+  "canvasPx": {
+    "width": 2480,
+    "height": 3508
+  },
+  "physicalSizeMm": {
+    "width": 210,
+    "height": 297
+  },
+  "frameStandard": "a4-chapter-frame-gold-v1",
+  "geometryContract": "artwork-geometry-px-v1",
+  "artworkGeometry": {
+    "titleBoxPx": {
+      "x": 380,
+      "y": 259,
+      "width": 1714,
+      "height": 180
+    },
+    "canvasPx": {
+      "width": 2480,
+      "height": 3508
+    },
+    "titlePaddingPx": {
+      "top": 21,
+      "right": 76,
+      "bottom": 21,
+      "left": 76
+    },
+    "titleTypography": {
+      "maxTitlePt": 15.0,
+      "minTitlePt": 8.5,
+      "kickerPt": 6.5,
+      "pointsPt": 9.0,
+      "singleLine": true
+    },
+    "panelBoxPx": {
+      "x": 292,
+      "y": 598,
+      "width": 1896,
+      "bottom": 3490
+    }
+  },
+  "exactConformance": {
+    "alphaChannelMustEqualMasterPixelForPixel": true,
+    "canvasMustEqualMasterPixelForPixel": true,
+    "titleBoxMustEqualMaster": true,
+    "titlePaddingMustEqualMaster": true,
+    "panelBoxMustEqualMaster": true,
+    "titleTypographyMustEqualMaster": true,
+    "outerPageEdgesMustBeFullyOpaque": true,
+    "runtimeTitleContainerMustBeFullyTransparent": true,
+    "chapterNameMayNotBeBakedIntoArtwork": true,
+    "syntheticVisibleTitleHelperMayNotBeBakedIntoArtwork": true
+  },
+  "approvedChapters": [
+    "space-wolves",
+    "ultramarines",
+    "blood-angels",
+    "dark-angels",
+    "black-templars",
+    "imperial-fists"
+  ],
+  "changeControl": {
+    "masterChangesRequireNewMasterId": true,
+    "masterChangesRequireExplicitUserApproval": true,
+    "doNotSilentlyReplaceMasterAsset": true
+  }
+}

@@ -3620,3 +3620,12 @@ body[data-card-background="white"] .data-card{background:#fff!important}body[dat
 .data-card.adaptive-datasheet-artwork[data-render-mode="print"][data-physical-format="a4Portrait"] .rule-title-group>strong{margin-bottom:1.7px!important;font-size:var(--a4-rule-model-font,8pt)!important;letter-spacing:.08em!important;}
 .data-card.adaptive-datasheet-artwork[data-render-mode="print"][data-physical-format="a4Portrait"] .rule-title-list{gap:var(--a4-rule-gap,1.5px)!important;}
 .data-card.adaptive-datasheet-artwork[data-render-mode="print"][data-physical-format="a4Portrait"] .rule-title-list span{padding:0 3.2px!important;font-size:var(--a4-rule-pill-font,8.6pt)!important;}
+/* v3.0.56 — Blood Angels Master title-overlay lock. Geometry only; visible title surfaces belong to the PNG. */
+.artwork-print-title,
+.data-card.adaptive-datasheet-artwork[data-render-mode="print"][data-physical-format="a4Portrait"] > .card-header{
+  background:transparent!important;
+  background-color:transparent!important;
+  background-image:none!important;
+  border:0!important;
+  box-shadow:none!important;
+}

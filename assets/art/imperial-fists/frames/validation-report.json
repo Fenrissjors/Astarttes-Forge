@@ -1,12 +1,22 @@
 {
-  "version": "3.0.55",
+  "version": "3.0.56",
   "chapter": "imperial-fists",
   "status": "PASS",
   "standard": "a4-chapter-frame-gold-v1",
+  "geometryMaster": "blood-angels-master-skeleton-v1",
+  "masterReference": "blood-angels",
+  "masterConformant": true,
   "asset": "assets/art/imperial-fists/frames/imperial-fists-a4-portrait.png",
+  "frameSha256": "7a7857d2652a9ddc6ee10d88872792b78a053b871549e12df60c5026bb45a9e9",
+  "alphaSha256": "60062d8cef7f606b138f1da93978345234c292c6c4b16a5e37310af16deef068",
+  "exactMasterAlpha": true,
+  "exactMasterGeometry": true,
+  "titleOverlayPolicy": "runtime-transparent-only",
+  "chapterNameBakedIn": false,
+  "visibleHelperSurfaceBakedIn": false,
   "notes": [
-    "Title plaque intentionally contains no baked chapter name.",
-    "Title live-text field is clear of emblems.",
-    "Opening contour is Imperial Fists-native and not copied from another Chapter."
+    "A4 geometry and alpha opening conform pixel-for-pixel to the Blood Angels master.",
+    "Live title container is transparent and geometry-only.",
+    "No Chapter name is baked into the artwork."
   ]
 }

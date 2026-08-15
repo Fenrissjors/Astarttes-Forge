@@ -1,4 +1,4 @@
-const APP_VERSION = '3.0.55-imperial-fists-frame';
+const APP_VERSION = '3.0.56-blood-angels-master-conformance';
 const RULES_LIBRARY = window.ASTARTES_RULES_LIBRARY || null;
 const EDITION_SCHEMA_LIBRARY = window.ASTARTES_EDITION_SCHEMA_LIBRARY || null;
 const CHAPTER_LIBRARY = window.ASTARTES_CHAPTER_LIBRARY || null;

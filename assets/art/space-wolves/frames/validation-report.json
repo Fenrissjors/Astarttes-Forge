@@ -1,17 +1,22 @@
 {
-  "version": "3.0.26",
+  "version": "3.0.56",
+  "chapter": "space-wolves",
   "status": "PASS",
-  "validator": "tests/scripts/validate-frames.py",
-  "results": [
-    {
-      "frame": "a4Portrait",
-      "size": [
-        2480,
-        3508
-      ],
-      "safeZoneTransparency": 0.96037,
-      "valid": true,
-      "openingMode": "chapter-native"
-    }
+  "standard": "a4-chapter-frame-gold-v1",
+  "geometryMaster": "blood-angels-master-skeleton-v1",
+  "masterReference": "blood-angels",
+  "masterConformant": true,
+  "asset": "assets/art/space-wolves/frames/space-wolves-a4-portrait.png",
+  "frameSha256": "1a151a3140394e8f69818cc2ed2327889da4477218a38756f2bedfe3946d3fb5",
+  "alphaSha256": "60062d8cef7f606b138f1da93978345234c292c6c4b16a5e37310af16deef068",
+  "exactMasterAlpha": true,
+  "exactMasterGeometry": true,
+  "titleOverlayPolicy": "runtime-transparent-only",
+  "chapterNameBakedIn": false,
+  "visibleHelperSurfaceBakedIn": false,
+  "notes": [
+    "A4 geometry and alpha opening conform pixel-for-pixel to the Blood Angels master.",
+    "Live title container is transparent and geometry-only.",
+    "No Chapter name is baked into the artwork."
   ]
 }

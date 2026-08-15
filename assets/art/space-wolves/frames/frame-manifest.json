@@ -1,9 +1,8 @@
 {
-  "version": "3.0.53",
+  "version": "3.0.56",
   "chapter": "space-wolves",
   "frameStandard": "a4-chapter-frame-gold-v1",
-  "goldenReference": true,
-  "lockedSha256": "0967a48fbd46a585957281e092f1f1f393a7fb72192af336c23a73b8df9a7a8a",
+  "goldenReference": false,
   "frames": {
     "a4Portrait": {
       "asset": "assets/art/space-wolves/frames/space-wolves-a4-portrait.png",
@@ -24,9 +23,9 @@
       }
     }
   },
-  "geometryMaster": "a4-chapter-frame-gold-v1",
-  "geometrySpec": "docs/design/A4-CHAPTER-FRAME-GOLD-STANDARD.json",
-  "openingMode": "chapter-native",
+  "geometryMaster": "blood-angels-master-skeleton-v1",
+  "geometrySpec": "docs/design/BLOOD-ANGELS-MASTER-SKELETON-v1.json",
+  "openingMode": "blood-angels-master",
   "layoutLandmarksPx": {
     "titleTopDecorativeBandStartY": 216,
     "titleInnerTopEdgeY": 248,
@@ -39,15 +38,15 @@
     "midSideInnerLeftXAtY1500": 517,
     "midSideInnerRightXAtY1500": 1964
   },
-  "nativeOpening": true,
+  "nativeOpening": false,
   "outerEdgePolicy": "straight-full-bleed-a4",
   "geometryContract": "artwork-geometry-px-v1",
   "artworkGeometry": {
     "titleBoxPx": {
-      "x": 310,
-      "y": 286,
-      "width": 1864,
-      "height": 224
+      "x": 380,
+      "y": 259,
+      "width": 1714,
+      "height": 180
     },
     "canvasPx": {
       "width": 2480,
@@ -72,5 +71,12 @@
       "width": 1896,
       "bottom": 3490
     }
-  }
+  },
+  "masterReference": "blood-angels",
+  "masterConformant": true,
+  "titleOverlayPolicy": "runtime-transparent-only",
+  "chapterNameBakedIn": false,
+  "visibleHelperSurfaceBakedIn": false,
+  "validationStatus": "PASS",
+  "validatedFrame": true
 }

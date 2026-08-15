@@ -1,17 +1,22 @@
 {
-  "version": "3.0.19",
+  "version": "3.0.56",
+  "chapter": "blood-angels",
   "status": "PASS",
-  "validator": "tests/scripts/validate-frames.py",
-  "results": [
-    {
-      "frame": "a4Portrait",
-      "size": [
-        2480,
-        3508
-      ],
-      "safeZoneTransparency": 0.96212,
-      "valid": true,
-      "geometryMismatch": 0.0
-    }
+  "standard": "a4-chapter-frame-gold-v1",
+  "geometryMaster": "blood-angels-master-skeleton-v1",
+  "masterReference": "blood-angels",
+  "masterConformant": true,
+  "asset": "assets/art/blood-angels/frames/blood-angels-a4-portrait.png",
+  "frameSha256": "7877ff571f6de62f1d6205dc6a5155da8c98c9fecfcb7ba062adb1cdd6c0c100",
+  "alphaSha256": "60062d8cef7f606b138f1da93978345234c292c6c4b16a5e37310af16deef068",
+  "exactMasterAlpha": true,
+  "exactMasterGeometry": true,
+  "titleOverlayPolicy": "runtime-transparent-only",
+  "chapterNameBakedIn": false,
+  "visibleHelperSurfaceBakedIn": false,
+  "notes": [
+    "A4 geometry and alpha opening conform pixel-for-pixel to the Blood Angels master.",
+    "Live title container is transparent and geometry-only.",
+    "No Chapter name is baked into the artwork."
   ]
 }

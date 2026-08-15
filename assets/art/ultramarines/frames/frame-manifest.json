@@ -1,9 +1,8 @@
 {
-  "version": "3.0.53",
+  "version": "3.0.56",
   "chapter": "ultramarines",
   "frameStandard": "a4-chapter-frame-gold-v1",
-  "goldenReference": true,
-  "lockedSha256": "058653b687ca9deb84b943aefa2347349d72bcf29eeca6dd1cc4e56b3a867367",
+  "goldenReference": false,
   "frames": {
     "a4Portrait": {
       "asset": "assets/art/ultramarines/frames/ultramarines-a4-portrait.png",
@@ -24,9 +23,9 @@
       }
     }
   },
-  "geometryMaster": "a4-chapter-frame-gold-v1",
-  "geometrySpec": "docs/design/A4-CHAPTER-FRAME-GOLD-STANDARD.json",
-  "openingMode": "chapter-native",
+  "geometryMaster": "blood-angels-master-skeleton-v1",
+  "geometrySpec": "docs/design/BLOOD-ANGELS-MASTER-SKELETON-v1.json",
+  "openingMode": "blood-angels-master",
   "layoutLandmarksPx": {
     "titleTopDecorativeBandStartY": 216,
     "titleInnerTopEdgeY": 248,
@@ -39,14 +38,14 @@
     "midSideInnerLeftXAtY1500": 517,
     "midSideInnerRightXAtY1500": 1964
   },
-  "nativeOpening": true,
+  "nativeOpening": false,
   "outerEdgePolicy": "straight-full-bleed-a4",
   "geometryContract": "artwork-geometry-px-v1",
   "artworkGeometry": {
     "titleBoxPx": {
-      "x": 422,
-      "y": 287,
-      "width": 1625,
+      "x": 380,
+      "y": 259,
+      "width": 1714,
       "height": 180
     },
     "canvasPx": {
@@ -72,5 +71,12 @@
       "width": 1896,
       "bottom": 3490
     }
-  }
+  },
+  "masterReference": "blood-angels",
+  "masterConformant": true,
+  "titleOverlayPolicy": "runtime-transparent-only",
+  "chapterNameBakedIn": false,
+  "visibleHelperSurfaceBakedIn": false,
+  "validationStatus": "PASS",
+  "validatedFrame": true
 }

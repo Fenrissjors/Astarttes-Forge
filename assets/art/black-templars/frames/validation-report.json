@@ -1,14 +1,22 @@
 {
-  "version": "3.0.54",
+  "version": "3.0.56",
   "chapter": "black-templars",
   "status": "PASS",
   "standard": "a4-chapter-frame-gold-v1",
+  "geometryMaster": "blood-angels-master-skeleton-v1",
+  "masterReference": "blood-angels",
+  "masterConformant": true,
   "asset": "assets/art/black-templars/frames/black-templars-a4-portrait.png",
-  "sourceSha256": "74d39a335ebc29c04282204301c29c66c72113e73680e6b393dc64844d40b153",
-  "frameSha256": "ec4887cb43ecab5c33f2a32b9e777372c195dfda508c87e7dc773acb4b4a2e77",
+  "frameSha256": "195b16ed096985e72a83b04076f0c44ab6f0344287e6a29419418e70f2275e4a",
+  "alphaSha256": "60062d8cef7f606b138f1da93978345234c292c6c4b16a5e37310af16deef068",
+  "exactMasterAlpha": true,
+  "exactMasterGeometry": true,
+  "titleOverlayPolicy": "runtime-transparent-only",
+  "chapterNameBakedIn": false,
+  "visibleHelperSurfaceBakedIn": false,
   "notes": [
-    "Title plaque intentionally contains no baked chapter name.",
-    "Title live-text field is clear of central emblems.",
-    "Opening contour is Black Templars-native and not copied from another Chapter."
+    "A4 geometry and alpha opening conform pixel-for-pixel to the Blood Angels master.",
+    "Live title container is transparent and geometry-only.",
+    "No Chapter name is baked into the artwork."
   ]
 }

@@ -1,25 +1,28 @@
 {
   "id": "a4-chapter-frame-gold-v1",
   "name": "Astartes Forge A4 Chapter Frame Golden Standard",
-  "version": "3.0.33",
+  "version": "3.0.56",
   "referenceFrames": {
-    "space-wolves": {
-      "asset": "assets/art/space-wolves/frames/space-wolves-a4-portrait.png",
-      "sha256": "0967a48fbd46a585957281e092f1f1f393a7fb72192af336c23a73b8df9a7a8a"
-    },
-    "ultramarines": {
-      "asset": "assets/art/ultramarines/frames/ultramarines-a4-portrait.png",
-      "sha256": "058653b687ca9deb84b943aefa2347349d72bcf29eeca6dd1cc4e56b3a867367"
-    },
     "blood-angels": {
       "asset": "assets/art/blood-angels/frames/blood-angels-a4-portrait.png",
       "sha256": "7877ff571f6de62f1d6205dc6a5155da8c98c9fecfcb7ba062adb1cdd6c0c100"
     }
   },
   "canvas": {
-    "pixelSize": [2480, 3508],
-    "physicalMm": [210, 297],
-    "overscanMm": [0, 0, 0, 0],
+    "pixelSize": [
+      2480,
+      3508
+    ],
+    "physicalMm": [
+      210,
+      297
+    ],
+    "overscanMm": [
+      0,
+      0,
+      0,
+      0
+    ],
     "rendererObjectFit": "fill",
     "rendererCrop": false
   },
@@ -49,58 +52,164 @@
       "bottomBorderEndY": 529
     },
     "liveTextSafeZones": [
-      {"name": "name", "rectPx": [400, 300, 1550, 490], "minimumLightNeutralFraction": 0.98},
-      {"name": "points", "rectPx": [1750, 300, 2100, 490], "minimumLightNeutralFraction": 0.93},
-      {"name": "centre-lower", "rectPx": [950, 310, 1530, 500], "minimumLightNeutralFraction": 0.95}
+      {
+        "name": "name",
+        "rectPx": [
+          400,
+          300,
+          1550,
+          490
+        ],
+        "minimumLightNeutralFraction": 0.98
+      },
+      {
+        "name": "points",
+        "rectPx": [
+          1750,
+          300,
+          2100,
+          490
+        ],
+        "minimumLightNeutralFraction": 0.93
+      },
+      {
+        "name": "centre-lower",
+        "rectPx": [
+          950,
+          310,
+          1530,
+          500
+        ],
+        "minimumLightNeutralFraction": 0.95
+      }
     ],
-    "lightNeutralTest": {"minimumLuminance": 145, "maximumSaturation": 0.38},
+    "lightNeutralTest": {
+      "minimumLuminance": 145,
+      "maximumSaturation": 0.38
+    },
     "rules": [
-      "There is one clear, uninterrupted title field; it may not be split into left/right panels.",
-      "The central emblem belongs above the title field and may intrude no more than about 5 px into the usable title-text field.",
-      "The title field must remain visually quiet enough for long unit names and points text.",
-      "The frame supplies a titleSurface swatch so the renderer can choose readable title text automatically."
-    ]
+      "All Chapters use the exact Blood Angels titleBoxPx and titlePaddingPx.",
+      "There is one clear, uninterrupted live title field.",
+      "No major emblem may pass through the live title field.",
+      "The runtime title container is positioning-only and fully transparent.",
+      "No Chapter name or synthetic validator-helper surface may be baked into the PNG."
+    ],
+    "masterTitleBoxPx": {
+      "x": 380,
+      "y": 259,
+      "width": 1714,
+      "height": 180
+    },
+    "masterTitlePaddingPx": {
+      "top": 21,
+      "right": 76,
+      "bottom": 21,
+      "left": 76
+    },
+    "runtimeOverlay": "fully-transparent"
   },
   "contentOpeningContract": {
-    "openingMode": "chapter-native",
+    "openingMode": "blood-angels-master",
     "alphaThreshold": 12,
-    "safeZone": {"x": 0.21, "y": 0.15, "width": 0.58, "height": 0.70, "minimumTransparency": 0.90},
+    "safeZone": {
+      "x": 0.21,
+      "y": 0.15,
+      "width": 0.58,
+      "height": 0.7,
+      "minimumTransparency": 0.9
+    },
     "centralConnectedTransparencyMinimumShare": 0.998,
-    "centralOpeningAreaFraction": [0.42, 0.49],
+    "centralOpeningAreaFraction": [
+      0.42,
+      0.49
+    ],
     "openingBoundingBoxPx": {
-      "minX": [350, 500],
-      "maxX": [1980, 2180],
-      "minY": [540, 600],
-      "maxY": [3100, 3330]
+      "minX": [
+        350,
+        500
+      ],
+      "maxX": [
+        1980,
+        2180
+      ],
+      "minY": [
+        540,
+        600
+      ],
+      "maxY": [
+        3100,
+        3330
+      ]
     },
     "scanlineWidthPx": [
-      {"y": 600, "range": [1400, 1800]},
-      {"y": 700, "range": [1450, 1800]},
-      {"y": 1500, "range": [1200, 1500]},
-      {"y": 2500, "range": [1450, 1750]},
-      {"y": 3000, "range": [1200, 1700]}
+      {
+        "y": 600,
+        "range": [
+          1400,
+          1800
+        ]
+      },
+      {
+        "y": 700,
+        "range": [
+          1450,
+          1800
+        ]
+      },
+      {
+        "y": 1500,
+        "range": [
+          1200,
+          1500
+        ]
+      },
+      {
+        "y": 2500,
+        "range": [
+          1450,
+          1750
+        ]
+      },
+      {
+        "y": 3000,
+        "range": [
+          1200,
+          1700
+        ]
+      }
     ],
     "maximumLeftRightMarginDifferencePxAtScanlines": 100,
     "rules": [
-      "Each Chapter keeps its own natural inner ornament contour; never copy another Chapter's alpha mask onto it.",
-      "The central transparent opening must be one dominant connected region.",
-      "Do not punch secondary transparent holes into side rails or the footer to make panels fit.",
-      "Bottom ornamentation must remain non-critical because live panels may overlap it on dense sheets.",
-      "Side ornamentation may extend inward and may be covered by live panels; it may not extend outward beyond the page."
-    ]
+      "Every approved Chapter alpha equals the Blood Angels master pixel-for-pixel.",
+      "Do not create Chapter-native cut-outs, secondary holes, arbitrary polygons or local mask repairs.",
+      "If artwork looks chopped, repair/regenerate RGB rather than altering the master mask.",
+      "Compose side/lower decoration to tolerate live-panel overlap without changing the opening."
+    ],
+    "exactMasterAlphaRequired": true,
+    "masterAlphaSha256": "60062d8cef7f606b138f1da93978345234c292c6c4b16a5e37310af16deef068"
   },
   "artDirectionRules": [
-    "Artwork contains no roster/rules text.",
-    "Chapter identity changes materials, heraldry and ornament, not the physical page geometry.",
-    "The lower border should be less information-dense than the upper/side decoration so panel overlap is visually forgiving.",
-    "Generate or compose at the final A4 portrait aspect ratio; do not repair a bad frame later by destructive crop or foreign alpha masks."
+    "Artwork contains no Chapter name, roster text or rules text.",
+    "Chapter identity changes RGB materials/heraldry/ornament only; alpha and renderer geometry are fixed by Blood Angels.",
+    "Do not bake a visible runtime helper title panel or validator-only lightening patch into artwork.",
+    "The live title field remains free of major emblems.",
+    "Compose around the final master opening rather than destructively cutting important objects afterwards."
   ],
   "promotionGate": [
-    "Frame asset exists and is 2480x3508 RGBA.",
-    "Frame manifest declares a4-chapter-frame-gold-v1.",
-    "validate-frames.py passes all automated geometry/alpha/title checks.",
-    "Golden-reference hashes remain unchanged unless this standard is intentionally versioned.",
-    "Manual review confirms no clipped outer ornament and the title plaque is a single usable field.",
-    "Only after these checks may chapter-visual-registry.js set frameReady=true."
-  ]
+    "Frame exists and is exactly 2480x3508 RGBA.",
+    "Manifest declares a4-chapter-frame-gold-v1 and blood-angels-master-skeleton-v1.",
+    "Alpha is byte-for-byte equal to locked Blood Angels master alpha.",
+    "artworkGeometry exactly equals Blood Angels geometry.",
+    "Runtime title containers are fully transparent.",
+    "Manifest declares no baked Chapter name and no visible helper surface.",
+    "Automated tests pass and manual review confirms no visibly chopped critical ornament.",
+    "Only then may frameReady=true."
+  ],
+  "geometryMaster": "blood-angels-master-skeleton-v1",
+  "masterReference": {
+    "chapter": "blood-angels",
+    "asset": "assets/art/blood-angels/frames/blood-angels-a4-portrait.png",
+    "sha256": "7877ff571f6de62f1d6205dc6a5155da8c98c9fecfcb7ba062adb1cdd6c0c100",
+    "alphaSha256": "60062d8cef7f606b138f1da93978345234c292c6c4b16a5e37310af16deef068"
+  }
 }

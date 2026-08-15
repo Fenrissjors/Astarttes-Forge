@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.0.56 — Blood Angels Master Conformance
+
+- Blood Angels is the sole pixel-exact A4 geometry/alpha master.
+- Normalised all six approved Chapter frames to the Blood Angels opening and geometry.
+- Removed synthetic title-helper/lightening treatment from Black Templars and Imperial Fists by restoring approved source artwork from Git history.
+- Runtime title containers are explicitly fully transparent.
+- Added machine-readable master skeleton, extensive source-art specification and strict conformance validator.
+
 ## v3.0.55 — Imperial Fists Frame
 
 - Added validated Imperial Fists A4 artwork using the shared adaptive renderer and pixel geometry contract.
