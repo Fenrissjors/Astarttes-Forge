@@ -22,6 +22,20 @@ jobs:
       - name: Install image validation dependencies
         run: python3 -m pip install --user pillow numpy
 
+      - name: Select the approved Black Templars source revision
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('tools/apply_v356.py')
+          s=p.read_text()
+          s=s.replace("BT_SOURCE_SHA='09f441a19c103fc9f1473a860c49e550fd94863cb4944403f1a1598a128abd9f'","BT_SOURCE_SHA='74d39a335ebc29c04282204301c29c66c72113e73680e6b393dc64844d40b153'")
+          old="bt_parts=['tools/black-templars-source.b64.part00']+[f'tools/btfull25.b64.part{i:02d}' for i in range(1,9)]"
+          new="bt_parts=[f'tools/bt768.b64.part{i:02d}' for i in range(0,6)]"
+          if old not in s:
+              raise SystemExit('Black Templars source-selection anchor missing')
+          p.write_text(s.replace(old,new,1))
+          PY
+
       - name: Apply Blood Angels master migration
         run: |
           python3 -m py_compile tools/apply_v356.py tools/post_v356.py
