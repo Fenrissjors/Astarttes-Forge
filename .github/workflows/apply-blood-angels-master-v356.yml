@@ -1,4 +1,5 @@
 name: Apply Blood Angels Master v3.0.56
+# Retry after replacing legacy multi-reference assertions with the sole Blood Angels master contract.
 
 on:
   push:
