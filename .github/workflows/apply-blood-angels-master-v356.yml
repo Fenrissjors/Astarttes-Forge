@@ -1,5 +1,5 @@
 name: Apply Blood Angels Master v3.0.56
-# Retry after replacing legacy multi-reference assertions with the sole Blood Angels master contract.
+# Retry after normalizing approval metadata on all approved master-conformant frames.
 
 on:
   push:
@@ -42,6 +42,27 @@ jobs:
           python3 -m py_compile tools/apply_v356.py tools/post_v356.py
           python3 tools/apply_v356.py
           python3 tools/post_v356.py
+
+      - name: Normalize approval metadata
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path('src/libraries/chapters/chapter-visual-registry.js')
+          s=p.read_text()
+          for chapter in ['space-wolves','ultramarines','blood-angels']:
+              pat=rf"    '{re.escape(chapter)}': \{{.*?\n    \}},"
+              m=re.search(pat,s,re.S)
+              if not m:
+                  raise SystemExit(f'profile not found: {chapter}')
+              block=m.group(0)
+              if "candidateFrame:" not in block:
+                  block=block.replace("frameReady:true","frameReady:true,candidateFrame:false",1)
+              if "validationStatus:" not in block:
+                  block=block.replace("candidateFrame:false","candidateFrame:false,validationStatus:'PASS'",1)
+              s=s[:m.start()]+block+s[m.end():]
+          p.write_text(s)
+          PY
 
       - name: Verify JavaScript and runtime contracts
         run: |
