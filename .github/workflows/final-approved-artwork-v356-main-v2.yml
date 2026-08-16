@@ -43,7 +43,6 @@ jobs:
           from PIL import Image
           import numpy as np, base64, io, binascii, json, hashlib
 
-          # 8x12 RGB fingerprints generated from the three user-approved original PNGs.
           refs_b64={
             'dark-angels':'QDUfa19Je3NdbGZTbWdTfHRda19IQTUfQDsnlYVtvKmSsp+Isp+IvKiRlINrPzsmPj0rHRoPAAAAAAAAAAAAAAAAHhsQPj0qPjkpJSIZAAAAAQICAQECAAAAJiMZPzopOzYjXVJABgUFAQEBAQEBBgUFXVE/OzcjRz8rUEUxBQQDAAAAAAAABgQEVEg0Rj4qQTMhRzwrBAQDAAAAAAAABQQESD0qQDIgPjklKSQaAAAAAQEBAQEBAAAAKCQZPzkkODIcFxUNAAAAAQEBAQEBAAAAGBYNOjIcTT0nIRoRAAAAAAAAAAAAAAAAIRoRTz8oQkAtMTAhDAoHBgYEBgYEDQoIMTAhQ0EtODEeLTAdPTQhJyYXJyUXPjUiLTEdOjIf',
             'black-templars':'PTo3aGJae3VtenJoenFoe3VtaWJaPjs3SkM7kYd7s6eaqp+Sqp+SsqaYkIV5S0Q9SEI7FBMRAAAAAAAAAAAAAAAAFhQSR0I7VUpAJCEeAAAAAgICAgICAAAAIyAdV0xCR0A4XlVMBAQEAQEBAQEBBAQEW1JIRj43NzUxR0I7BgUEAAAAAAAABgUESEI8ODUyLywoOjUwBQQEAAAAAAAABQQDOjUvLywoNjMuIyAdAAAAAQEBAQEBAAAAIh8cNzMvOTUwGBcUAAAAAQEBAQEBAAAAGRcVOTUwQTUuHhkVAAAAAQEBAQEBAAAAHxkWQjYuRT00LCgkDQwLAgICAgICDQwLLCgjRT0zLSonKykmQTw3LiomLiomQT03KikmLSon',
@@ -66,27 +65,30 @@ jobs:
               return None,None
 
           groups={k:[] for k in refs}
+          target_ratio=1055/1491
           for p in sorted(Path('tools/approved-source-candidates').glob('*.bin')):
               im,raw=decode_payload(p.read_bytes())
-              if im is None or im.size!=(1055,1491): continue
+              if im is None: continue
+              ratio=im.width/im.height
+              if abs(ratio-target_ratio)>0.01: continue
               thumb=np.asarray(im.resize((8,12),Image.Resampling.LANCZOS),dtype=np.float32)
               scores={k:float(np.mean((thumb-ref)**2)) for k,ref in refs.items()}
               chapter=min(scores,key=scores.get)
               ordered=sorted(scores.values())
+              print('IMAGE',p.name,im.size,'bytes',len(raw),'scores',scores)
               if ordered[1]-ordered[0] < 20: continue
-              groups[chapter].append((len(raw),scores[chapter],p.name,im))
-              print('CANDIDATE',p.name,chapter,'bytes',len(raw),'mse',scores[chapter])
+              groups[chapter].append((im.width*im.height,len(raw),scores[chapter],p.name,im))
 
           out=Path('/tmp/approved-sources'); out.mkdir(parents=True,exist_ok=True)
           selected={}
           for chapter,items in groups.items():
               if not items: raise SystemExit(f'No candidate matched {chapter}')
-              # Largest payload within the correctly classified chapter is the highest-quality retained copy.
-              size,mse,name,im=max(items,key=lambda x:(x[0],-x[1]))
+              area,size,mse,name,im=max(items,key=lambda x:(x[0],x[1],-x[2]))
               if mse>3.0: raise SystemExit(f'{chapter}: visual fingerprint mismatch mse={mse}')
+              if im.width<700 or im.height<980: raise SystemExit(f'{chapter}: retained source resolution too low {im.size}')
               im.save(out/f'{chapter}.png',format='PNG',optimize=True,compress_level=9)
-              selected[chapter]={'candidate':name,'encodedBytes':size,'referenceThumbnailMse':mse,'sourcePixelSha256':hashlib.sha256(im.tobytes()).hexdigest()}
-              print('SELECTED',chapter,name,'bytes',size,'mse',mse)
+              selected[chapter]={'candidate':name,'sourceSizePx':[im.width,im.height],'encodedBytes':size,'referenceThumbnailMse':mse,'sourcePixelSha256':hashlib.sha256(im.tobytes()).hexdigest()}
+              print('SELECTED',chapter,name,im.size,'bytes',size,'mse',mse)
           Path('/tmp/source-selection.json').write_text(json.dumps(selected,indent=2)+'\n')
           PY
 
@@ -178,8 +180,7 @@ jobs:
           assert r['masterAssetSha256']=='7877ff571f6de62f1d6205dc6a5155da8c98c9fecfcb7ba062adb1cdd6c0c100'
           assert r['masterAlphaSha256']=='60062d8cef7f606b138f1da93978345234c292c6c4b16a5e37310af16deef068'
           assert set(r['finalAssets'])=={'dark-angels','black-templars','imperial-fists'}
-          for x in r['finalAssets'].values():
-              assert x['sizePx']==[2480,3508] and x['alphaSha256']==r['masterAlphaSha256']
+          for x in r['finalAssets'].values(): assert x['sizePx']==[2480,3508] and x['alphaSha256']==r['masterAlphaSha256']
           PY
           test -z "$(git ls-tree -r --name-only origin/main | grep '^tools/approved-source-candidates/' || true)"
           test -z "$(git ls-tree -r --name-only origin/main | grep '^tools/__pycache__/' || true)"
