@@ -2,118 +2,54 @@ name: Final Approved Artwork Promotion v3.0.56
 
 on:
   push:
-    branches:
-      - feature/blood-angels-master-conformance-v3.0.56
-    paths:
-      - .github/workflows/final-approved-artwork-v356.yml
+    branches: [feature/blood-angels-master-conformance-v3.0.56]
+    paths: [.github/workflows/final-approved-artwork-v356.yml]
 
 permissions:
   contents: write
 
 jobs:
-  build-and-validate-approved-artwork:
+  inspect-existing-promoted-assets:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout complete history
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-
-      - name: Install image dependencies
-        run: python3 -m pip install --user pillow
-
-      - name: Recover exact approved source pixels from attached candidates
+      - run: python3 -m pip install --user pillow
+      - name: Compare existing agent artwork to approved pixels
         run: |
+          git fetch origin agent/finalize-v356-approved-artwork-20260816 agent/finalize-v356-force-approved-20260816
           python3 - <<'PY'
-          from pathlib import Path
           from PIL import Image
-          import base64, io, hashlib, binascii, json
-
+          from pathlib import Path
+          import subprocess,hashlib
           expected={
-            'dark-angels':'510e73a6ebe678085c0ca85e0058bce90e9c617ea7b1bb7526f280bc5594d93b',
-            'black-templars':'26fea1c9653ee564c2bdffda0feda14be6856719e8cadcf6c414f9baf7969df4',
-            'imperial-fists':'fce954f877d7f1989ddb4243d919585ada738639621b09ee9113cc0afc50e5a6'
-          }
-          source_dir=Path('tools/approved-source-candidates')
-          out=Path('/tmp/approved-sources'); out.mkdir(parents=True,exist_ok=True)
-          found={}
-
-          def image_from_payload(payload):
-            trials=[payload]
-            for _ in range(3):
-              try:
-                compact=b''.join(trials[-1].split())
-                decoded=base64.b64decode(compact,validate=True)
-                if not decoded or decoded==trials[-1]: break
-                trials.append(decoded)
-              except (binascii.Error,ValueError):
-                break
-            for raw in trials:
-              try:
-                im=Image.open(io.BytesIO(raw)).convert('RGB'); im.load()
-                return im
-              except Exception:
-                pass
-            return None
-
-          for path in sorted(source_dir.glob('*.bin')):
-            im=image_from_payload(path.read_bytes())
-            if im is None:
-              print('NOT IMAGE',path.name,path.stat().st_size)
-              continue
-            pixel_hash=hashlib.sha256(im.tobytes()).hexdigest()
-            print('IMAGE',path.name,im.size,pixel_hash)
-            for chapter,wanted in expected.items():
-              if pixel_hash==wanted and chapter not in found:
-                if im.size!=(1055,1491): raise SystemExit(f'{chapter}: unexpected source size {im.size}')
-                im.save(out/f'{chapter}.png',format='PNG',optimize=True,compress_level=9)
-                found[chapter]={'candidate':path.name,'pixelSha256':pixel_hash}
-                print('EXACT MATCH',chapter,path.name)
-
-          missing=set(expected)-set(found)
-          if missing:
-            raise SystemExit('Exact approved sources not recovered: '+', '.join(sorted(missing)))
-          Path('/tmp/source-selection.json').write_text(json.dumps(found,indent=2)+'\n')
-          PY
-
-      - name: Build exact visually approved Blood Angels-master frames
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          from PIL import Image
-          import hashlib
-          root=Path('.')
-          master=Image.open(root/'assets/art/blood-angels/frames/blood-angels-a4-portrait.png').convert('RGBA')
-          if master.size!=(2480,3508): raise SystemExit('Blood Angels master dimension changed')
-          alpha=master.getchannel('A')
-          if hashlib.sha256(alpha.tobytes()).hexdigest()!='60062d8cef7f606b138f1da93978345234c292c6c4b16a5e37310af16deef068':
-            raise SystemExit('Blood Angels master alpha changed')
-          expected_rgba={
             'dark-angels':'1780a403959a93249dce5f40ff75bdf66e8f0faee9a15f53383933ddb423b0e8',
             'black-templars':'0e42bb11601ac2b9fdbbcdf9c0271b7c6825d277ff78d507f4971984c764919d',
             'imperial-fists':'e723a58348a67e826becc6928b6034fd969789c9a948101a87ce96b6af38ae95'
           }
-          for chapter,wanted in expected_rgba.items():
-            src=Image.open(Path('/tmp/approved-sources')/f'{chapter}.png').convert('RGB')
-            rgb=src.resize((2480,3508),Image.Resampling.LANCZOS)
-            out=rgb.convert('RGBA'); out.putalpha(alpha)
-            pixel_hash=hashlib.sha256(out.tobytes()).hexdigest()
-            print(chapter,'RGBA pixel SHA-256',pixel_hash)
-            if pixel_hash!=wanted:
-              raise SystemExit(f'{chapter}: rendered pixels differ from visually approved asset')
-            dest=root/f'assets/art/{chapter}/frames/{chapter}-a4-portrait.png'
-            out.save(dest,format='PNG',optimize=True,compress_level=9)
+          refs=['origin/agent/finalize-v356-approved-artwork-20260816','origin/agent/finalize-v356-force-approved-20260816']
+          matched={}
+          for ref in refs:
+            for ch,wanted in expected.items():
+              path=f'assets/art/{ch}/frames/{ch}-a4-portrait.png'
+              raw=subprocess.check_output(['git','show',f'{ref}:{path}'])
+              tmp=Path('/tmp')/(ref.split('/')[-1]+'-'+ch+'.png'); tmp.write_bytes(raw)
+              im=Image.open(tmp).convert('RGBA'); h=hashlib.sha256(im.tobytes()).hexdigest()
+              print(ref,ch,im.size,h,'MATCH' if h==wanted else 'NO_MATCH')
+              if h==wanted and ch not in matched:
+                matched[ch]=tmp
+          missing=set(expected)-set(matched)
+          if missing: raise SystemExit('Approved pixels not present on agent branches: '+', '.join(sorted(missing)))
+          for ch,p in matched.items():
+            Path(f'assets/art/{ch}/frames/{ch}-a4-portrait.png').write_bytes(p.read_bytes())
           PY
-
-      - name: Run Blood Angels master and frame validators
+      - name: Validate exact Blood Angels conformance and renderer
         run: |
           python3 tests/scripts/verify-blood-angels-master-conformance.py
           python3 tests/scripts/verify-frame-geometry-contract.py
           python3 tests/scripts/verify-golden-frame-standard.py
           python3 tests/scripts/validate-frames.py
-
-      - name: Run renderer integration checks
-        run: |
           node --check src/core/app.js
           node tests/scripts/verify-libraries.js
           node tests/scripts/verify-chapter-visual-registry.js
@@ -122,38 +58,7 @@ jobs:
           node tests/scripts/verify-a5-adaptive-fit.js
           node tests/scripts/verify-measurable-print-fit.js
           node tests/scripts/verify-artwork-title-geometry.js
-
-      - name: Write final promotion report
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          from PIL import Image
-          import json,hashlib
-          root=Path('.')
-          selection=json.loads(Path('/tmp/source-selection.json').read_text())
-          report={
-            'version':'3.0.56',
-            'status':'PASS',
-            'approval':'user-visual-approved',
-            'geometryMaster':'blood-angels-master-skeleton-v1',
-            'sourceSelection':selection,
-            'finalAssets':{}
-          }
-          for chapter in ('dark-angels','black-templars','imperial-fists'):
-            p=root/f'assets/art/{chapter}/frames/{chapter}-a4-portrait.png'
-            im=Image.open(p).convert('RGBA')
-            report['finalAssets'][chapter]={
-              'path':str(p),
-              'fileSha256':hashlib.sha256(p.read_bytes()).hexdigest(),
-              'rgbaPixelSha256':hashlib.sha256(im.tobytes()).hexdigest(),
-              'sizePx':[im.width,im.height]
-            }
-          dest=root/'docs/reports/v3.0.56-final-artwork-promotion.json'
-          dest.parent.mkdir(parents=True,exist_ok=True)
-          dest.write_text(json.dumps(report,indent=2)+'\n')
-          PY
-
-      - name: Commit validated final artwork to feature branch
+      - name: Commit validated frames
         run: |
           rm -rf tools/approved-source-candidates
           rm -f .github/workflows/final-approved-artwork-v356.yml
