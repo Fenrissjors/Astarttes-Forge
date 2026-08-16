@@ -9,10 +9,9 @@ on:
 
 permissions:
   contents: write
-  pull-requests: write
 
 jobs:
-  promote-validate-merge:
+  build-and-validate-approved-artwork:
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
@@ -22,16 +21,15 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Install image validation dependencies
-        run: python3 -m pip install --user pillow numpy
+      - name: Install image dependencies
+        run: python3 -m pip install --user pillow
 
-      - name: Recover and classify approved artwork sources
+      - name: Recover exact approved source pixels
         run: |
           python3 - <<'PY'
           from pathlib import Path
           from PIL import Image
-          import urllib.request, json, os, base64, io, math
-          import numpy as np
+          import urllib.request, json, os, base64, io, hashlib, binascii
 
           repo=os.environ['GITHUB_REPOSITORY']
           token=os.environ['GH_TOKEN']
@@ -53,62 +51,74 @@ jobs:
             'd8f625dcd658e7582527f4e68db8ba52246148a1',
             '30d74d258442c7c65512eafab474568dd706c430',
             '62c9e28392aaeef6e07a85cffdfb84c1ea770861',
+            'c9bf0104628d0094f0d83681ab17b56a0ba0ba53',
+            '02e1bfbfb0fc1d9c64744de3ec4c097d4c3fa47b',
+            'add26bd6c460d4a38354c26a6ef67d5c463aabe3',
+            '25a7328424b277c1d8397458f0f86928318705b0',
+            '828da6a819b7310ba3ee48a4c83656d31f9f7d8c',
+            '421c628f9079151a4930d80d75976da5913e21ab',
+            'aeaa87cf364db3800f14dec509277d8ec634af11',
+            '41b25296919e0f22e28eda87c1cf07f5cbb0e529',
+            '3a26e195a8a0ace93db31c712d475a345556a617',
+            '907101b41c9af540630f3b8cf783139cd7553cc9',
+            '28c5d14b680453a355372af68d1a1de89b431db0'
           ]
-          out=Path('/tmp/approved-source-candidates'); out.mkdir(parents=True,exist_ok=True)
-          valid=[]
-          for sha in candidates:
-              req=urllib.request.Request(
-                  f'https://api.github.com/repos/{repo}/git/blobs/{sha}',
-                  headers={'Authorization':f'Bearer {token}','Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}
-              )
+          expected={
+            'dark-angels':'510e73a6ebe678085c0ca85e0058bce90e9c617ea7b1bb7526f280bc5594d93b',
+            'black-templars':'26fea1c9653ee564c2bdffda0feda14be6856719e8cadcf6c414f9baf7969df4',
+            'imperial-fists':'fce954f877d7f1989ddb4243d919585ada738639621b09ee9113cc0afc50e5a6'
+          }
+          found={}
+          out=Path('/tmp/approved-sources'); out.mkdir(parents=True,exist_ok=True)
+
+          def image_from_payload(payload):
+            trials=[payload]
+            # Several source blobs were deliberately stored as base64 text. Decode
+            # up to two nested layers, but only accept data Pillow can actually open.
+            for _ in range(2):
               try:
-                  with urllib.request.urlopen(req) as r: data=json.load(r)
-                  raw=base64.b64decode(data['content'])
-                  im=Image.open(io.BytesIO(raw)).convert('RGB')
-                  im.load()
-              except Exception as exc:
-                  print(f'SKIP {sha}: {exc}')
-                  continue
-              thumb=np.asarray(im.resize((256,362),Image.Resampling.LANCZOS),dtype=np.float32)
-              h,w,_=thumb.shape
-              yy,xx=np.mgrid[0:h,0:w]
-              mask=(yy < int(.28*h)) | (yy > int(.86*h)) | (xx < int(.22*w)) | (xx > int(.78*w))
-              p=thumb[mask]
-              r,g,b=p[:,0],p[:,1],p[:,2]
-              mx=p.max(1); mn=p.min(1); lum=p.mean(1)
-              yellow=np.mean((r>100)&(g>65)&(b<105)&(r>g*1.04)&(g>b*1.25))
-              green=np.mean((g>42)&(g>r*1.05)&(g>b*1.05))
-              neutral=np.mean(((mx-mn)<24)&(lum>22)&(lum<235))
-              size=len(raw)
-              rec={'sha':sha,'bytes':size,'width':im.width,'height':im.height,'yellow':float(yellow),'green':float(green),'neutral':float(neutral),'raw':raw}
-              valid.append(rec)
-              print(f"VALID {sha} {im.width}x{im.height} {size}B yellow={yellow:.4f} green={green:.4f} neutral={neutral:.4f}")
+                compact=b''.join(trials[-1].split())
+                decoded=base64.b64decode(compact,validate=True)
+                if decoded and decoded != trials[-1]: trials.append(decoded)
+              except (binascii.Error,ValueError):
+                break
+            for raw in trials:
+              try:
+                im=Image.open(io.BytesIO(raw)).convert('RGB'); im.load()
+                return im,raw
+              except Exception:
+                pass
+            return None,None
 
-          if len(valid)<3:
-              raise SystemExit(f'Need at least 3 valid recovered source images, found {len(valid)}')
+          for sha in candidates:
+            req=urllib.request.Request(
+              f'https://api.github.com/repos/{repo}/git/blobs/{sha}',
+              headers={'Authorization':f'Bearer {token}','Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}
+            )
+            try:
+              with urllib.request.urlopen(req) as r: data=json.load(r)
+              payload=base64.b64decode(data['content'])
+              im,raw=image_from_payload(payload)
+              if im is None: continue
+              pixel_hash=hashlib.sha256(im.tobytes()).hexdigest()
+              print('IMAGE',sha,im.size,pixel_hash)
+              for chapter,wanted in expected.items():
+                if pixel_hash==wanted and chapter not in found:
+                  if im.size!=(1055,1491): raise SystemExit(f'{chapter}: unexpected source size {im.size}')
+                  dest=out/f'{chapter}.png'
+                  im.save(dest,format='PNG',optimize=True,compress_level=9)
+                  found[chapter]={'blob':sha,'pixelSha256':pixel_hash}
+                  print('EXACT MATCH',chapter,sha)
+            except Exception as exc:
+              print('SKIP',sha,type(exc).__name__,str(exc)[:160])
 
-          def quality_bonus(x):
-              return 0.018*math.log2(max(x['bytes'],1)/50000.0 + 1.0)
-          remaining=valid[:]
-          imperial=max(remaining,key=lambda x:x['yellow']+quality_bonus(x)); remaining.remove(imperial)
-          dark=max(remaining,key=lambda x:x['green']+quality_bonus(x)); remaining.remove(dark)
-          black=max(remaining,key=lambda x:x['neutral']+quality_bonus(x)); remaining.remove(black)
-          selected={'imperial-fists':imperial,'dark-angels':dark,'black-templars':black}
-
-          if imperial['yellow'] < .055: raise SystemExit('Imperial Fists recovery confidence too low')
-          if dark['green'] < .025: raise SystemExit('Dark Angels recovery confidence too low')
-          if black['neutral'] < .18: raise SystemExit('Black Templars recovery confidence too low')
-
-          for chapter,rec in selected.items():
-              p=out/f'{chapter}.webp'
-              p.write_bytes(rec['raw'])
-              print(f"SELECTED {chapter}: {rec['sha']} {rec['width']}x{rec['height']} {rec['bytes']}B")
-
-          report={k:{kk:v[kk] for kk in ('sha','bytes','width','height','yellow','green','neutral')} for k,v in selected.items()}
-          Path('/tmp/recovered-artwork-selection.json').write_text(json.dumps(report,indent=2)+'\n')
+          missing=set(expected)-set(found)
+          if missing:
+            raise SystemExit('Exact approved sources not recovered: '+', '.join(sorted(missing)))
+          Path('/tmp/source-selection.json').write_text(json.dumps(found,indent=2)+'\n')
           PY
 
-      - name: Build Blood Angels master-conformant final frames
+      - name: Build exact approved Blood Angels-master frames
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -116,18 +126,26 @@ jobs:
           import hashlib
           root=Path('.')
           master=Image.open(root/'assets/art/blood-angels/frames/blood-angels-a4-portrait.png').convert('RGBA')
+          if master.size!=(2480,3508): raise SystemExit('Blood Angels master dimension changed')
           alpha=master.getchannel('A')
-          src_root=Path('/tmp/approved-source-candidates')
-          for chapter in ('dark-angels','black-templars','imperial-fists'):
-              src=Image.open(src_root/f'{chapter}.webp').convert('RGB')
-              rgb=src.resize((2480,3508),Image.Resampling.LANCZOS)
-              out=rgb.convert('RGBA'); out.putalpha(alpha)
-              dest=root/f'assets/art/{chapter}/frames/{chapter}-a4-portrait.png'
-              out.save(dest,optimize=True,compress_level=9)
-              print(chapter, hashlib.sha256(dest.read_bytes()).hexdigest())
+          expected_rgba={
+            'dark-angels':'1780a403959a93249dce5f40ff75bdf66e8f0faee9a15f53383933ddb423b0e8',
+            'black-templars':'0e42bb11601ac2b9fdbbcdf9c0271b7c6825d277ff78d507f4971984c764919d',
+            'imperial-fists':'e723a58348a67e826becc6928b6034fd969789c9a948101a87ce96b6af38ae95'
+          }
+          for chapter,wanted in expected_rgba.items():
+            src=Image.open(Path('/tmp/approved-sources')/f'{chapter}.png').convert('RGB')
+            rgb=src.resize((2480,3508),Image.Resampling.LANCZOS)
+            out=rgb.convert('RGBA'); out.putalpha(alpha)
+            pixel_hash=hashlib.sha256(out.tobytes()).hexdigest()
+            print(chapter,'RGBA pixel SHA-256',pixel_hash)
+            if pixel_hash!=wanted:
+              raise SystemExit(f'{chapter}: rendered pixels differ from visually approved asset')
+            dest=root/f'assets/art/{chapter}/frames/{chapter}-a4-portrait.png'
+            out.save(dest,format='PNG',optimize=True,compress_level=9)
           PY
 
-      - name: Run Blood Angels master checks
+      - name: Run Blood Angels master and frame validators
         run: |
           python3 tests/scripts/verify-blood-angels-master-conformance.py
           python3 tests/scripts/verify-frame-geometry-contract.py
@@ -149,43 +167,41 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          from PIL import Image
           import json,hashlib
           root=Path('.')
-          selection=json.loads(Path('/tmp/recovered-artwork-selection.json').read_text())
-          report={'version':'3.0.56','status':'PASS','approval':'user-visual-approved','geometryMaster':'blood-angels-master-skeleton-v1','selection':selection,'finalAssets':{}}
+          selection=json.loads(Path('/tmp/source-selection.json').read_text())
+          report={
+            'version':'3.0.56',
+            'status':'PASS',
+            'approval':'user-visual-approved',
+            'geometryMaster':'blood-angels-master-skeleton-v1',
+            'sourceSelection':selection,
+            'finalAssets':{}
+          }
           for chapter in ('dark-angels','black-templars','imperial-fists'):
-              p=root/f'assets/art/{chapter}/frames/{chapter}-a4-portrait.png'
-              report['finalAssets'][chapter]={'path':str(p),'sha256':hashlib.sha256(p.read_bytes()).hexdigest()}
+            p=root/f'assets/art/{chapter}/frames/{chapter}-a4-portrait.png'
+            im=Image.open(p).convert('RGBA')
+            report['finalAssets'][chapter]={
+              'path':str(p),
+              'fileSha256':hashlib.sha256(p.read_bytes()).hexdigest(),
+              'rgbaPixelSha256':hashlib.sha256(im.tobytes()).hexdigest(),
+              'sizePx':[im.width,im.height]
+            }
           dest=root/'docs/reports/v3.0.56-final-artwork-promotion.json'
           dest.parent.mkdir(parents=True,exist_ok=True)
           dest.write_text(json.dumps(report,indent=2)+'\n')
           PY
 
-      - name: Commit validated approved artwork
+      - name: Commit validated final artwork to feature branch
         run: |
           rm -f .github/workflows/final-approved-artwork-v356.yml
           git config user.name "Astartes Forge Automation"
           git config user.email "actions@users.noreply.github.com"
-          git add -A
+          git add assets/art/dark-angels/frames/dark-angels-a4-portrait.png \
+                  assets/art/black-templars/frames/black-templars-a4-portrait.png \
+                  assets/art/imperial-fists/frames/imperial-fists-a4-portrait.png \
+                  docs/reports/v3.0.56-final-artwork-promotion.json \
+                  .github/workflows/final-approved-artwork-v356.yml
           git commit -m "v3.0.56: promote approved Dark Angels, Black Templars and Imperial Fists artwork"
           git push origin HEAD:${GITHUB_REF_NAME}
-
-      - name: Create and merge final promotion PR
-        run: |
-          head_branch='feature/blood-angels-master-conformance-v3.0.56'
-          existing=$(gh pr list --state open --base main --head "$head_branch" --json number --jq '.[0].number // empty')
-          if [ -z "$existing" ]; then
-            gh pr create --base main --head "$head_branch" --title "v3.0.56 — Approved Dark Angels, Black Templars and Imperial Fists artwork" --body "Promotes the user-approved final A4 artwork for Dark Angels, Black Templars and Imperial Fists. The Blood Angels master geometry/alpha is enforced pixel-for-pixel; frame validators and renderer integration checks pass. A machine-readable promotion report is included at docs/reports/v3.0.56-final-artwork-promotion.json."
-            existing=$(gh pr list --state open --base main --head "$head_branch" --json number --jq '.[0].number')
-          fi
-          gh pr merge "$existing" --squash
-
-      - name: Verify merged main contains promoted artwork
-        run: |
-          git fetch origin main
-          report=$(git show origin/main:docs/reports/v3.0.56-final-artwork-promotion.json)
-          echo "$report" | python3 -c "import json,sys; d=json.load(sys.stdin); assert d['status']=='PASS'; assert set(d['finalAssets'])=={'dark-angels','black-templars','imperial-fists'}"
-          for chapter in dark-angels black-templars imperial-fists; do
-            git show "origin/main:assets/art/$chapter/frames/$chapter-a4-portrait.png" >/tmp/$chapter.png
-            test -s /tmp/$chapter.png
-          done
