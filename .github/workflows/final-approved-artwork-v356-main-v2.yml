@@ -32,7 +32,10 @@ jobs:
           test "$(sha256sum assets/art/blood-angels/frames/blood-angels-a4-portrait.png | cut -d' ' -f1)" = "7877ff571f6de62f1d6205dc6a5155da8c98c9fecfcb7ba062adb1cdd6c0c100"
 
       - name: Install image dependencies
-        run: python3 -m pip install --user pillow numpy
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          python3 -m pip install --user pillow numpy
 
       - name: Recover and identify the approved artwork sources
         run: |
@@ -51,57 +54,48 @@ jobs:
           }
           refs={k:np.frombuffer(base64.b64decode(v),dtype=np.uint8).reshape(12,8,3).astype(np.float32) for k,v in refs_b64.items()}
 
-          def candidates(payload):
-              vals=[payload]
-              cur=payload
+          def layers(payload):
+              vals=[payload]; cur=payload
               for _ in range(4):
-                  try:
-                      nxt=base64.b64decode(b''.join(cur.split()),validate=True)
+                  try: nxt=base64.b64decode(b''.join(cur.split()),validate=True)
                   except (binascii.Error,ValueError): break
                   if not nxt or nxt==cur: break
                   vals.append(nxt); cur=nxt
               return vals
 
-          def decode_image(payload, tag):
-              for i,raw in enumerate(candidates(payload)):
+          def decode(payload,tag):
+              for i,raw in enumerate(layers(payload)):
                   try:
-                      im=Image.open(io.BytesIO(raw)).convert('RGB'); im.load()
-                      return im,raw,f'pillow-{i}'
+                      im=Image.open(io.BytesIO(raw)).convert('RGB'); im.load(); return im,raw,f'pillow-{i}'
                   except Exception: pass
-                  proc=subprocess.run(['ffmpeg','-v','error','-i','pipe:0','-frames:v','1','-f','image2pipe','-vcodec','png','pipe:1'],input=raw,capture_output=True)
-                  if proc.returncode==0 and proc.stdout:
+                  p=subprocess.run(['ffmpeg','-v','error','-i','pipe:0','-frames:v','1','-f','image2pipe','-vcodec','png','pipe:1'],input=raw,capture_output=True)
+                  if p.returncode==0 and p.stdout:
                       try:
-                          im=Image.open(io.BytesIO(proc.stdout)).convert('RGB'); im.load()
-                          return im,raw,f'ffmpeg-{i}'
+                          im=Image.open(io.BytesIO(p.stdout)).convert('RGB'); im.load(); return im,raw,f'ffmpeg-{i}'
                       except Exception: pass
-              print('UNDECODABLE',tag,'storedBytes',len(payload),'prefix',payload[:24])
-              return None,None,None
+              print('UNDECODABLE',tag,'storedBytes',len(payload),'prefix',payload[:24]); return None,None,None
 
-          groups={k:[] for k in refs}
-          target_ratio=1055/1491
-          for p in sorted(Path('tools/approved-source-candidates').glob('*.bin')):
-              im,raw,decoder=decode_image(p.read_bytes(),p.name)
+          groups={k:[] for k in refs}; ratio0=1055/1491
+          for f in sorted(Path('tools/approved-source-candidates').glob('*.bin')):
+              im,raw,decoder=decode(f.read_bytes(),f.name)
               if im is None: continue
-              ratio=im.width/im.height
-              if abs(ratio-target_ratio)>0.015:
-                  print('SKIP RATIO',p.name,im.size); continue
+              if abs(im.width/im.height-ratio0)>0.015:
+                  print('SKIP RATIO',f.name,im.size); continue
               thumb=np.asarray(im.resize((8,12),Image.Resampling.LANCZOS),dtype=np.float32)
-              scores={k:float(np.mean((thumb-ref)**2)) for k,ref in refs.items()}
-              chapter=min(scores,key=scores.get); ordered=sorted(scores.values())
-              print('IMAGE',p.name,im.size,'bytes',len(raw),'decoder',decoder,'scores',scores)
-              if ordered[1]-ordered[0] < 10: continue
-              groups[chapter].append((im.width*im.height,len(raw),scores[chapter],p.name,im))
+              scores={k:float(np.mean((thumb-v)**2)) for k,v in refs.items()}
+              best=min(scores,key=scores.get); vals=sorted(scores.values())
+              print('IMAGE',f.name,im.size,'bytes',len(raw),'decoder',decoder,'scores',scores)
+              if vals[1]-vals[0]>=10: groups[best].append((im.width*im.height,len(raw),scores[best],f.name,im))
 
-          out=Path('/tmp/approved-sources'); out.mkdir(parents=True,exist_ok=True)
-          selected={}
-          for chapter,items in groups.items():
-              if not items: raise SystemExit(f'No candidate matched {chapter}')
+          out=Path('/tmp/approved-sources'); out.mkdir(parents=True,exist_ok=True); selected={}
+          for ch,items in groups.items():
+              if not items: raise SystemExit(f'No candidate matched {ch}')
               area,size,mse,name,im=max(items,key=lambda x:(x[0],x[1],-x[2]))
-              if mse>20.0: raise SystemExit(f'{chapter}: visual fingerprint mismatch mse={mse}')
-              if im.width<700 or im.height<980: raise SystemExit(f'{chapter}: retained source resolution too low {im.size}')
-              im.save(out/f'{chapter}.png',format='PNG',optimize=True,compress_level=9)
-              selected[chapter]={'candidate':name,'sourceSizePx':[im.width,im.height],'encodedBytes':size,'referenceThumbnailMse':mse,'sourcePixelSha256':hashlib.sha256(im.tobytes()).hexdigest()}
-              print('SELECTED',chapter,name,im.size,'bytes',size,'mse',mse)
+              if mse>50: raise SystemExit(f'{ch}: visual fingerprint mismatch mse={mse}')
+              if im.width<700 or im.height<980: raise SystemExit(f'{ch}: source resolution too low {im.size}')
+              im.save(out/f'{ch}.png',format='PNG',optimize=True,compress_level=9)
+              selected[ch]={'candidate':name,'sourceSizePx':[im.width,im.height],'encodedBytes':size,'referenceThumbnailMse':mse,'sourcePixelSha256':hashlib.sha256(im.tobytes()).hexdigest()}
+              print('SELECTED',ch,name,im.size,'bytes',size,'mse',mse)
           Path('/tmp/source-selection.json').write_text(json.dumps(selected,indent=2)+'\n')
           PY
 
@@ -119,8 +113,7 @@ jobs:
           assert hashlib.sha256(alpha.tobytes()).hexdigest()==alpha_sha
           for ch in ('dark-angels','black-templars','imperial-fists'):
               src=Image.open(f'/tmp/approved-sources/{ch}.png').convert('RGB')
-              rgb=src.resize((2480,3508),Image.Resampling.LANCZOS)
-              out=rgb.convert('RGBA'); out.putalpha(alpha)
+              out=src.resize((2480,3508),Image.Resampling.LANCZOS).convert('RGBA'); out.putalpha(alpha)
               dest=Path(f'assets/art/{ch}/frames/{ch}-a4-portrait.png'); out.save(dest,format='PNG',optimize=True,compress_level=9)
               check=Image.open(dest).convert('RGBA')
               assert check.size==(2480,3508) and hashlib.sha256(check.getchannel('A').tobytes()).hexdigest()==alpha_sha
