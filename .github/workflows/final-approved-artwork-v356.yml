@@ -1,5 +1,6 @@
 name: Final Approved Artwork Promotion v3.0.56
 
+# Re-run marker: 2026-08-16 final main promotion verification
 on:
   push:
     branches: [feature/blood-angels-master-conformance-v3.0.56]
