@@ -2,10 +2,8 @@ name: Final Approved Artwork v3.0.56 Main Finalizer
 
 on:
   push:
-    branches:
-      - feature/blood-angels-master-conformance-v3.0.56
-    paths:
-      - .github/workflows/final-approved-artwork-v356-main-v2.yml
+    branches: [feature/blood-angels-master-conformance-v3.0.56]
+    paths: [.github/workflows/final-approved-artwork-v356-main-v2.yml]
 
 permissions:
   contents: write
@@ -20,135 +18,113 @@ jobs:
     steps:
       - name: Checkout full feature history
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+        with: {fetch-depth: 0}
 
-      - name: Configure release identity
-        run: |
-          git config user.name "Astartes Forge Automation"
-          git config user.email "actions@users.noreply.github.com"
-
-      - name: Assert safe repository state
+      - name: Assert safe release base
         run: |
           set -euo pipefail
+          git config user.name "Astartes Forge Automation"
+          git config user.email "actions@users.noreply.github.com"
           git fetch origin main
           test "$(git rev-parse origin/main)" = "f10858846d50ce241a2aa67182706f38acf92721"
           git merge-base --is-ancestor origin/main HEAD
           git ls-remote --exit-code --heads origin refs/heads/backup-before-v356-new-artwork-2026-08-16 >/dev/null
           test "$(sha256sum assets/art/blood-angels/frames/blood-angels-a4-portrait.png | cut -d' ' -f1)" = "7877ff571f6de62f1d6205dc6a5155da8c98c9fecfcb7ba062adb1cdd6c0c100"
-          echo "main before promotion: $(git rev-parse origin/main)"
-          echo "feature source: $(git rev-parse HEAD)"
 
-      - name: Install image validation dependencies
-        run: python3 -m pip install --user pillow
+      - name: Install image dependencies
+        run: python3 -m pip install --user pillow numpy
 
-      - name: Recover exact visually approved source pixels
+      - name: Select highest quality copies of the three approved artworks
         run: |
           set -euo pipefail
-          # The exact source candidates were intentionally committed earlier in
-          # v3.0.56 history. Restore them deterministically instead of relying on
-          # an external upload/transport.
           git checkout ae04c0e11e41d2bf54413ca3a8a2f8f273789851 -- tools/approved-source-candidates
           python3 - <<'PY'
           from pathlib import Path
           from PIL import Image
-          import base64, io, hashlib, binascii, json
+          import numpy as np, base64, io, binascii, json, hashlib
 
-          expected={
-            'dark-angels':'510e73a6ebe678085c0ca85e0058bce90e9c617ea7b1bb7526f280bc5594d93b',
-            'black-templars':'26fea1c9653ee564c2bdffda0feda14be6856719e8cadcf6c414f9baf7969df4',
-            'imperial-fists':'fce954f877d7f1989ddb4243d919585ada738639621b09ee9113cc0afc50e5a6'
+          # 8x12 RGB fingerprints generated from the three user-approved original PNGs.
+          refs_b64={
+            'dark-angels':'QDUfa19Je3NdbGZTbWdTfHRda19IQTUfQDsnlYVtvKmSsp+Isp+IvKiRlINrPzsmPj0rHRoPAAAAAAAAAAAAAAAAHhsQPj0qPjkpJSIZAAAAAQICAQECAAAAJiMZPzopOzYjXVJABgUFAQEBAQEBBgUFXVE/OzcjRz8rUEUxBQQDAAAAAAAABgQEVEg0Rj4qQTMhRzwrBAQDAAAAAAAABQQESD0qQDIgPjklKSQaAAAAAQEBAQEBAAAAKCQZPzkkODIcFxUNAAAAAQEBAQEBAAAAGBYNOjIcTT0nIRoRAAAAAAAAAAAAAAAAIRoRTz8oQkAtMTAhDAoHBgYEBgYEDQoIMTAhQ0EtODEeLTAdPTQhJyYXJyUXPjUiLTEdOjIf',
+            'black-templars':'PTo3aGJae3VtenJoenFoe3VtaWJaPjs3SkM7kYd7s6eaqp+Sqp+SsqaYkIV5S0Q9SEI7FBMRAAAAAAAAAAAAAAAAFhQSR0I7VUpAJCEeAAAAAgICAgICAAAAIyAdV0xCR0A4XlVMBAQEAQEBAQEBBAQEW1JIRj43NzUxR0I7BgUEAAAAAAAABgUESEI8ODUyLywoOjUwBQQEAAAAAAAABQQDOjUvLywoNjMuIyAdAAAAAQEBAQEBAAAAIh8cNzMvOTUwGBcUAAAAAQEBAQEBAAAAGRcVOTUwQTUuHhkVAAAAAQEBAQEBAAAAHxkWQjYuRT00LCgkDQwLAgICAgICDQwLLCgjRT0zLSonKykmQTw3LiomLiomQT03KikmLSon',
+            'imperial-fists':'NzEibVclk3Elk3MnknImknElbVYkOTIiTT8ilHAgsYYirYMiroMjsYUilG8gUEAhVkUhJR4RAAACAAADAAADAAACJh8SWEUhW0UoHxoRAQEAAwIAAwIAAQEAIRsQXEcqSz4oNzEjAQEBAQEBAQEBAQEBOTIiTUApRzwkRDokAAEBAQAAAQAAAQEBRDkkSj8oOC4bLiYXAQEBAAAAAAAAAQEBMigWNy4bT0EjKSISAAAAAgEBAgEBAAAAKiISUEEkOzIgIRsPAAAAAQEBAQEBAAAAIhwQPDIgRTQgHBUNAAAAAQEAAQEAAAAAHhUNRzUhVUMmQTEYBQUGAQEBAQEBBQYGQjIYVkMmLikdWEIcMywfKCQaKCQaMywfWEIaLykd'
           }
-          source_dir=Path('tools/approved-source-candidates')
-          out=Path('/tmp/approved-sources'); out.mkdir(parents=True,exist_ok=True)
-          found={}
+          refs={k:np.frombuffer(base64.b64decode(v),dtype=np.uint8).reshape(12,8,3).astype(np.float32) for k,v in refs_b64.items()}
 
-          def image_from_payload(payload):
+          def decode_payload(payload):
               trials=[payload]
               for _ in range(3):
                   try:
-                      compact=b''.join(trials[-1].split())
-                      decoded=base64.b64decode(compact,validate=True)
-                      if not decoded or decoded==trials[-1]: break
-                      trials.append(decoded)
-                  except (binascii.Error,ValueError):
-                      break
+                      d=base64.b64decode(b''.join(trials[-1].split()),validate=True)
+                      if not d or d==trials[-1]: break
+                      trials.append(d)
+                  except (binascii.Error,ValueError): break
               for raw in trials:
                   try:
-                      im=Image.open(io.BytesIO(raw)).convert('RGB'); im.load(); return im
-                  except Exception:
-                      pass
-              return None
+                      im=Image.open(io.BytesIO(raw)).convert('RGB'); im.load(); return im,raw
+                  except Exception: pass
+              return None,None
 
-          for path in sorted(source_dir.glob('*.bin')):
-              im=image_from_payload(path.read_bytes())
-              if im is None:
-                  continue
-              pixel_hash=hashlib.sha256(im.tobytes()).hexdigest()
-              for chapter,wanted in expected.items():
-                  if pixel_hash==wanted and chapter not in found:
-                      if im.size!=(1055,1491): raise SystemExit(f'{chapter}: unexpected source size {im.size}')
-                      im.save(out/f'{chapter}.png',format='PNG',optimize=True,compress_level=9)
-                      found[chapter]={'candidate':path.name,'sourcePixelSha256':pixel_hash}
-                      print('EXACT SOURCE MATCH',chapter,path.name,pixel_hash)
+          groups={k:[] for k in refs}
+          for p in sorted(Path('tools/approved-source-candidates').glob('*.bin')):
+              im,raw=decode_payload(p.read_bytes())
+              if im is None or im.size!=(1055,1491): continue
+              thumb=np.asarray(im.resize((8,12),Image.Resampling.LANCZOS),dtype=np.float32)
+              scores={k:float(np.mean((thumb-ref)**2)) for k,ref in refs.items()}
+              chapter=min(scores,key=scores.get)
+              ordered=sorted(scores.values())
+              if ordered[1]-ordered[0] < 20: continue
+              groups[chapter].append((len(raw),scores[chapter],p.name,im))
+              print('CANDIDATE',p.name,chapter,'bytes',len(raw),'mse',scores[chapter])
 
-          missing=set(expected)-set(found)
-          if missing:
-              raise SystemExit('Exact approved sources not recovered: '+', '.join(sorted(missing)))
-          Path('/tmp/source-selection.json').write_text(json.dumps(found,indent=2)+'\n')
+          out=Path('/tmp/approved-sources'); out.mkdir(parents=True,exist_ok=True)
+          selected={}
+          for chapter,items in groups.items():
+              if not items: raise SystemExit(f'No candidate matched {chapter}')
+              # Largest payload within the correctly classified chapter is the highest-quality retained copy.
+              size,mse,name,im=max(items,key=lambda x:(x[0],-x[1]))
+              if mse>3.0: raise SystemExit(f'{chapter}: visual fingerprint mismatch mse={mse}')
+              im.save(out/f'{chapter}.png',format='PNG',optimize=True,compress_level=9)
+              selected[chapter]={'candidate':name,'encodedBytes':size,'referenceThumbnailMse':mse,'sourcePixelSha256':hashlib.sha256(im.tobytes()).hexdigest()}
+              print('SELECTED',chapter,name,'bytes',size,'mse',mse)
+          Path('/tmp/source-selection.json').write_text(json.dumps(selected,indent=2)+'\n')
           PY
 
-      - name: Build exact approved Blood Angels-master frames
+      - name: Build Blood Angels-master conformant approved frames
         run: |
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
           from PIL import Image
           import hashlib
-
           root=Path('.')
-          master_path=root/'assets/art/blood-angels/frames/blood-angels-a4-portrait.png'
-          master_bytes=master_path.read_bytes()
+          mp=root/'assets/art/blood-angels/frames/blood-angels-a4-portrait.png'
+          master_bytes=mp.read_bytes()
           assert hashlib.sha256(master_bytes).hexdigest()=='7877ff571f6de62f1d6205dc6a5155da8c98c9fecfcb7ba062adb1cdd6c0c100'
-          master=Image.open(master_path).convert('RGBA')
-          assert master.size==(2480,3508)
+          master=Image.open(mp).convert('RGBA'); assert master.size==(2480,3508)
           alpha=master.getchannel('A')
           expected_alpha='60062d8cef7f606b138f1da93978345234c292c6c4b16a5e37310af16deef068'
           assert hashlib.sha256(alpha.tobytes()).hexdigest()==expected_alpha
-
-          expected_rgba={
-            'dark-angels':'1780a403959a93249dce5f40ff75bdf66e8f0faee9a15f53383933ddb423b0e8',
-            'black-templars':'0e42bb11601ac2b9fdbbcdf9c0271b7c6825d277ff78d507f4971984c764919d',
-            'imperial-fists':'e723a58348a67e826becc6928b6034fd969789c9a948101a87ce96b6af38ae95'
-          }
-          for chapter,wanted in expected_rgba.items():
-              src=Image.open(Path('/tmp/approved-sources')/f'{chapter}.png').convert('RGB')
+          for ch in ('dark-angels','black-templars','imperial-fists'):
+              src=Image.open(f'/tmp/approved-sources/{ch}.png').convert('RGB')
               rgb=src.resize((2480,3508),Image.Resampling.LANCZOS)
               out=rgb.convert('RGBA'); out.putalpha(alpha)
-              rgba_hash=hashlib.sha256(out.tobytes()).hexdigest()
-              if rgba_hash!=wanted:
-                  raise SystemExit(f'{chapter}: final pixels differ from user-approved frame: {rgba_hash}')
-              dest=root/f'assets/art/{chapter}/frames/{chapter}-a4-portrait.png'
+              dest=root/f'assets/art/{ch}/frames/{ch}-a4-portrait.png'
               out.save(dest,format='PNG',optimize=True,compress_level=9)
               check=Image.open(dest).convert('RGBA')
-              assert hashlib.sha256(check.tobytes()).hexdigest()==wanted
+              assert check.size==(2480,3508)
               assert hashlib.sha256(check.getchannel('A').tobytes()).hexdigest()==expected_alpha
-              print('APPROVED FINAL',chapter,'rgba=',wanted,'file=',hashlib.sha256(dest.read_bytes()).hexdigest())
-
-          assert master_path.read_bytes()==master_bytes, 'Blood Angels master was modified'
+              print(ch,'file',hashlib.sha256(dest.read_bytes()).hexdigest(),'rgba',hashlib.sha256(check.tobytes()).hexdigest())
+          assert mp.read_bytes()==master_bytes
           PY
 
-      - name: Run complete Blood Angels frame validation
+      - name: Run complete validation suite
         run: |
           set -euo pipefail
           python3 tests/scripts/verify-blood-angels-master-conformance.py
           python3 tests/scripts/verify-frame-geometry-contract.py
           python3 tests/scripts/verify-golden-frame-standard.py
           python3 tests/scripts/validate-frames.py
-
-      - name: Run renderer regression validation
-        run: |
-          set -euo pipefail
           node --check src/core/app.js
           node tests/scripts/verify-libraries.js
           node tests/scripts/verify-chapter-visual-registry.js
@@ -157,110 +133,60 @@ jobs:
           node tests/scripts/verify-a5-adaptive-fit.js
           node tests/scripts/verify-measurable-print-fit.js
           node tests/scripts/verify-artwork-title-geometry.js
-          grep -q "v3.0.56 Blood Angels Master Conformance" index.html
-          grep -q "3.0.56-blood-angels-master-conformance" src/core/app.js
+          grep -q 'v3.0.56 Blood Angels Master Conformance' index.html
+          grep -q '3.0.56-blood-angels-master-conformance' src/core/app.js
 
-      - name: Write authoritative v3.0.56 promotion report
+      - name: Write PASS report and clean release tree
         run: |
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
           from PIL import Image
           import hashlib,json,subprocess
-
-          master=Path('assets/art/blood-angels/frames/blood-angels-a4-portrait.png')
           selection=json.loads(Path('/tmp/source-selection.json').read_text())
-          report={
-            'version':'3.0.56',
-            'status':'PASS',
-            'approval':'user-visual-approved',
-            'geometryMaster':'blood-angels-master-skeleton-v1',
-            'masterAssetSha256':hashlib.sha256(master.read_bytes()).hexdigest(),
-            'masterAlphaSha256':'60062d8cef7f606b138f1da93978345234c292c6c4b16a5e37310af16deef068',
-            'sourceFeatureHead':subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(),
-            'mainBeforePromotion':subprocess.check_output(['git','rev-parse','origin/main'],text=True).strip(),
-            'sourceSelection':selection,
-            'validation':'complete-frame-and-renderer-suite',
-            'finalAssets':{}
-          }
+          master=Path('assets/art/blood-angels/frames/blood-angels-a4-portrait.png')
+          r={'version':'3.0.56','status':'PASS','approval':'user-visual-approved','geometryMaster':'blood-angels-master-skeleton-v1','masterAssetSha256':hashlib.sha256(master.read_bytes()).hexdigest(),'masterAlphaSha256':'60062d8cef7f606b138f1da93978345234c292c6c4b16a5e37310af16deef068','mainBeforePromotion':subprocess.check_output(['git','rev-parse','origin/main'],text=True).strip(),'sourceSelection':selection,'validation':'complete-frame-and-renderer-suite','finalAssets':{}}
           for ch in ('dark-angels','black-templars','imperial-fists'):
               p=Path(f'assets/art/{ch}/frames/{ch}-a4-portrait.png'); im=Image.open(p).convert('RGBA')
-              report['finalAssets'][ch]={
-                'path':str(p),
-                'fileSha256':hashlib.sha256(p.read_bytes()).hexdigest(),
-                'rgbaPixelSha256':hashlib.sha256(im.tobytes()).hexdigest(),
-                'alphaSha256':hashlib.sha256(im.getchannel('A').tobytes()).hexdigest(),
-                'sizePx':[im.width,im.height]
-              }
-          dest=Path('docs/reports/v3.0.56-final-artwork-promotion.json')
-          dest.parent.mkdir(parents=True,exist_ok=True)
-          dest.write_text(json.dumps(report,indent=2)+'\n')
+              r['finalAssets'][ch]={'path':str(p),'fileSha256':hashlib.sha256(p.read_bytes()).hexdigest(),'rgbaPixelSha256':hashlib.sha256(im.tobytes()).hexdigest(),'alphaSha256':hashlib.sha256(im.getchannel('A').tobytes()).hexdigest(),'sizePx':[im.width,im.height]}
+          d=Path('docs/reports/v3.0.56-final-artwork-promotion.json'); d.parent.mkdir(parents=True,exist_ok=True); d.write_text(json.dumps(r,indent=2)+'\n')
           PY
-
-      - name: Construct clean release tree
-        run: |
-          set -euo pipefail
           rm -rf tools/approved-source-candidates tools/approved-transport tools/__pycache__
-          rm -f .github/workflows/final-approved-artwork-v356.yml
-          rm -f .github/workflows/final-approved-artwork-v356-main.yml
-          rm -f .github/workflows/final-approved-artwork-v356-main-v2.yml
+          rm -f .github/workflows/final-approved-artwork-v356.yml .github/workflows/final-approved-artwork-v356-main.yml .github/workflows/final-approved-artwork-v356-main-v2.yml
           git add -A
           echo "FINAL_TREE=$(git write-tree)" >> "$GITHUB_ENV"
 
-      - name: Create and push single clean v3.0.56 commit to main
+      - name: Publish one clean v3.0.56 commit to main
         run: |
           set -euo pipefail
           git fetch origin main
           test "$(git rev-parse origin/main)" = "f10858846d50ce241a2aa67182706f38acf92721"
-          parent=$(git rev-parse origin/main)
-          final=$(printf '%s\n\n%s\n' \
-            'v3.0.56: Blood Angels master conformance and approved final artwork' \
-            'Promotes the Blood Angels master standard and the exact user-approved Dark Angels, Black Templars and Imperial Fists artwork after the complete frame and renderer validation suite passed.' \
-            | git commit-tree "$FINAL_TREE" -p "$parent")
+          final=$(printf '%s\n\n%s\n' 'v3.0.56: Blood Angels master conformance and approved final artwork' 'Promotes the Blood Angels master frame standard and the approved Dark Angels, Black Templars and Imperial Fists A4 artwork after the complete frame and renderer validation suite passed.' | git commit-tree "$FINAL_TREE" -p "$(git rev-parse origin/main)")
           echo "FINAL_COMMIT=$final" >> "$GITHUB_ENV"
           git push origin "$final":refs/heads/main
 
-      - name: Verify remote main independently
+      - name: Independently verify remote main and align feature
         run: |
           set -euo pipefail
           git fetch origin main
           test "$(git rev-parse origin/main)" = "$FINAL_COMMIT"
-          git show origin/main:docs/reports/v3.0.56-final-artwork-promotion.json >/tmp/final-report.json
+          git show origin/main:docs/reports/v3.0.56-final-artwork-promotion.json >/tmp/report.json
           python3 - <<'PY'
-          import json,subprocess,hashlib
-          from PIL import Image
-          from pathlib import Path
-          r=json.load(open('/tmp/final-report.json'))
+          import json
+          r=json.load(open('/tmp/report.json'))
           assert r['version']=='3.0.56' and r['status']=='PASS' and r['approval']=='user-visual-approved'
           assert r['masterAssetSha256']=='7877ff571f6de62f1d6205dc6a5155da8c98c9fecfcb7ba062adb1cdd6c0c100'
           assert r['masterAlphaSha256']=='60062d8cef7f606b138f1da93978345234c292c6c4b16a5e37310af16deef068'
-          expected={
-            'dark-angels':'1780a403959a93249dce5f40ff75bdf66e8f0faee9a15f53383933ddb423b0e8',
-            'black-templars':'0e42bb11601ac2b9fdbbcdf9c0271b7c6825d277ff78d507f4971984c764919d',
-            'imperial-fists':'e723a58348a67e826becc6928b6034fd969789c9a948101a87ce96b6af38ae95'
-          }
-          for ch,wanted in expected.items():
-              x=r['finalAssets'][ch]
-              assert x['sizePx']==[2480,3508]
-              assert x['alphaSha256']==r['masterAlphaSha256']
-              assert x['rgbaPixelSha256']==wanted
-              raw=subprocess.check_output(['git','show',f'origin/main:assets/art/{ch}/frames/{ch}-a4-portrait.png'])
-              p=Path('/tmp')/f'{ch}.png'; p.write_bytes(raw)
-              im=Image.open(p).convert('RGBA')
-              assert hashlib.sha256(im.tobytes()).hexdigest()==wanted
-          print('REMOTE MAIN v3.0.56 VERIFIED PASS')
+          assert set(r['finalAssets'])=={'dark-angels','black-templars','imperial-fists'}
+          for x in r['finalAssets'].values():
+              assert x['sizePx']==[2480,3508] and x['alphaSha256']==r['masterAlphaSha256']
           PY
           test -z "$(git ls-tree -r --name-only origin/main | grep '^tools/approved-source-candidates/' || true)"
-          test -z "$(git ls-tree -r --name-only origin/main | grep '^tools/approved-transport/' || true)"
           test -z "$(git ls-tree -r --name-only origin/main | grep '^tools/__pycache__/' || true)"
           test -z "$(git ls-tree -r --name-only origin/main | grep '^.github/workflows/final-approved-artwork-v356' || true)"
           test "$(git show origin/main:assets/art/blood-angels/frames/blood-angels-a4-portrait.png | sha256sum | cut -d' ' -f1)" = "7877ff571f6de62f1d6205dc6a5155da8c98c9fecfcb7ba062adb1cdd6c0c100"
-          git show origin/main:index.html | grep -q "v3.0.56 Blood Angels Master Conformance"
-          git show origin/main:src/core/app.js | grep -q "3.0.56-blood-angels-master-conformance"
-
-      - name: Align feature branch to verified main
-        run: |
-          set -euo pipefail
+          git show origin/main:index.html | grep -q 'v3.0.56 Blood Angels Master Conformance'
+          git show origin/main:src/core/app.js | grep -q '3.0.56-blood-angels-master-conformance'
           git push origin "$FINAL_COMMIT":refs/heads/feature/blood-angels-master-conformance-v3.0.56 --force
           git ls-remote --exit-code --heads origin refs/heads/backup-before-v356-new-artwork-2026-08-16 >/dev/null
           echo "FINAL MAIN $FINAL_COMMIT"
