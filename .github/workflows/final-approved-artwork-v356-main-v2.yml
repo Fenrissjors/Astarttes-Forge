@@ -15,6 +15,8 @@ concurrency:
 jobs:
   finalize:
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout full feature history
         uses: actions/checkout@v4
@@ -32,21 +34,40 @@ jobs:
           test "$(sha256sum assets/art/blood-angels/frames/blood-angels-a4-portrait.png | cut -d' ' -f1)" = "7877ff571f6de62f1d6205dc6a5155da8c98c9fecfcb7ba062adb1cdd6c0c100"
 
       - name: Install image dependencies
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg
-          python3 -m pip install --user pillow numpy
+        run: python3 -m pip install --user pillow numpy
 
-      - name: Recover and identify the approved artwork sources
+      - name: Recover and identify approved artwork from original Git blobs
         run: |
           set -euo pipefail
-          ffmpeg -version | head -1
-          git checkout ae04c0e11e41d2bf54413ca3a8a2f8f273789851 -- tools/approved-source-candidates
           python3 - <<'PY'
           from pathlib import Path
           from PIL import Image
-          import numpy as np, base64, io, binascii, json, hashlib, subprocess
+          import numpy as np
+          import urllib.request, json, os, base64, io, binascii, hashlib
 
+          repo=os.environ['GITHUB_REPOSITORY']
+          token=os.environ['GH_TOKEN']
+          candidate_shas=[
+            '39c1928546a6ef9c9eea4c0387dc1b3d9cb2148f',
+            '207372bdd4f82e58a5883d2b5437752fd0a0f2c4',
+            '67db22f1b0cc5f0f5e40d3bbddcf0e3b4e4fb6d7',
+            '07ede01073ee51badef56f4885c7605ed9369301',
+            '2141a02e65ff973ae5008b8f95b5e46d958b4581',
+            'eb7f45241d323b2c0c57174141797d39b7ef3f9b',
+            'bd599767d339b1c6c112aefa1405c662c5d6abaf',
+            'a052f0bc8909edf174306e269d13f449c21fee17',
+            'cb295aef0b5c98ffeb811ce89d94aa816145b180',
+            'bd0c8250076d523a79bd09e19ae6c69909571227',
+            '1eeee192999f381e1118c7c77bf6317b11016834',
+            'a30782121fc88d77dd268863d4013129e04282b4',
+            '70409b6ef5a8782258bc7bf0c8bc221843a5128b',
+            '4c5bdf95715800c758569e5c2cae7330b439bd2a',
+            'd8f625dcd658e7582527f4e68db8ba52246148a1',
+            '30d74d258442c7c65512eafab474568dd706c430',
+            '62c9e28392aaeef6e07a85cffdfb84c1ea770861',
+          ]
+
+          # Compact fingerprints generated from the three PNGs the user visually approved.
           refs_b64={
             'dark-angels':'QDUfa19Je3NdbGZTbWdTfHRda19IQTUfQDsnlYVtvKmSsp+Isp+IvKiRlINrPzsmPj0rHRoPAAAAAAAAAAAAAAAAHhsQPj0qPjkpJSIZAAAAAQICAQECAAAAJiMZPzopOzYjXVJABgUFAQEBAQEBBgUFXVE/OzcjRz8rUEUxBQQDAAAAAAAABgQEVEg0Rj4qQTMhRzwrBAQDAAAAAAAABQQESD0qQDIgPjklKSQaAAAAAQEBAQEBAAAAKCQZPzkkODIcFxUNAAAAAQEBAQEBAAAAGBYNOjIcTT0nIRoRAAAAAAAAAAAAAAAAIRoRTz8oQkAtMTAhDAoHBgYEBgYEDQoIMTAhQ0EtODEeLTAdPTQhJyYXJyUXPjUiLTEdOjIf',
             'black-templars':'PTo3aGJae3VtenJoenFoe3VtaWJaPjs3SkM7kYd7s6eaqp+Sqp+SsqaYkIV5S0Q9SEI7FBMRAAAAAAAAAAAAAAAAFhQSR0I7VUpAJCEeAAAAAgICAgICAAAAIyAdV0xCR0A4XlVMBAQEAQEBAQEBBAQEW1JIRj43NzUxR0I7BgUEAAAAAAAABgUESEI8ODUyLywoOjUwBQQEAAAAAAAABQQDOjUvLywoNjMuIyAdAAAAAQEBAQEBAAAAIh8cNzMvOTUwGBcUAAAAAQEBAQEBAAAAGRcVOTUwQTUuHhkVAAAAAQEBAQEBAAAAHxkWQjYuRT00LCgkDQwLAgICAgICDQwLLCgjRT0zLSonKykmQTw3LiomLiomQT03KikmLSon',
@@ -54,74 +75,102 @@ jobs:
           }
           refs={k:np.frombuffer(base64.b64decode(v),dtype=np.uint8).reshape(12,8,3).astype(np.float32) for k,v in refs_b64.items()}
 
-          def layers(payload):
-              vals=[payload]; cur=payload
+          def get_blob_content(sha):
+              req=urllib.request.Request(
+                  f'https://api.github.com/repos/{repo}/git/blobs/{sha}',
+                  headers={'Authorization':f'Bearer {token}','Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}
+              )
+              with urllib.request.urlopen(req) as r: data=json.load(r)
+              # GitHub REST wraps the blob in base64. The historical blobs themselves
+              # contain base64 text for a WebP/JPEG source, so one more decode is needed.
+              return base64.b64decode(data['content'])
+
+          def decode_image(blob_content):
+              layers=[blob_content]
+              cur=blob_content
               for _ in range(4):
-                  try: nxt=base64.b64decode(b''.join(cur.split()),validate=True)
-                  except (binascii.Error,ValueError): break
-                  if not nxt or nxt==cur: break
-                  vals.append(nxt); cur=nxt
-              return vals
-
-          def decode(payload,tag):
-              for i,raw in enumerate(layers(payload)):
                   try:
-                      im=Image.open(io.BytesIO(raw)).convert('RGB'); im.load(); return im,raw,f'pillow-{i}'
-                  except Exception: pass
-                  p=subprocess.run(['ffmpeg','-v','error','-i','pipe:0','-frames:v','1','-f','image2pipe','-vcodec','png','pipe:1'],input=raw,capture_output=True)
-                  if p.returncode==0 and p.stdout:
-                      try:
-                          im=Image.open(io.BytesIO(p.stdout)).convert('RGB'); im.load(); return im,raw,f'ffmpeg-{i}'
-                      except Exception: pass
-              print('UNDECODABLE',tag,'storedBytes',len(payload),'prefix',payload[:24]); return None,None,None
+                      nxt=base64.b64decode(b''.join(cur.split()),validate=True)
+                  except (binascii.Error,ValueError):
+                      break
+                  if not nxt or nxt==cur: break
+                  layers.append(nxt); cur=nxt
+              for idx,raw in enumerate(layers):
+                  try:
+                      im=Image.open(io.BytesIO(raw)).convert('RGB'); im.load()
+                      return im,raw,idx
+                  except Exception:
+                      pass
+              return None,None,None
 
-          groups={k:[] for k in refs}; ratio0=1055/1491
-          for f in sorted(Path('tools/approved-source-candidates').glob('*.bin')):
-              im,raw,decoder=decode(f.read_bytes(),f.name)
-              if im is None: continue
-              if abs(im.width/im.height-ratio0)>0.015:
-                  print('SKIP RATIO',f.name,im.size); continue
+          groups={k:[] for k in refs}
+          target_ratio=1055/1491
+          for sha in candidate_shas:
+              try:
+                  blob_content=get_blob_content(sha)
+                  im,raw,layer=decode_image(blob_content)
+              except Exception as exc:
+                  print('SKIP',sha,exc); continue
+              if im is None:
+                  print('UNDECODABLE',sha,'blobBytes',len(blob_content),'prefix',blob_content[:20]); continue
+              if abs(im.width/im.height-target_ratio)>0.02:
+                  print('SKIP RATIO',sha,im.size); continue
               thumb=np.asarray(im.resize((8,12),Image.Resampling.LANCZOS),dtype=np.float32)
               scores={k:float(np.mean((thumb-v)**2)) for k,v in refs.items()}
-              best=min(scores,key=scores.get); vals=sorted(scores.values())
-              print('IMAGE',f.name,im.size,'bytes',len(raw),'decoder',decoder,'scores',scores)
-              if vals[1]-vals[0]>=10: groups[best].append((im.width*im.height,len(raw),scores[best],f.name,im))
+              best=min(scores,key=scores.get); ordered=sorted(scores.values())
+              print('IMAGE',sha,im.size,'imageBytes',len(raw),'layer',layer,'scores',scores)
+              # Require clear chapter classification, not just a weak nearest match.
+              if ordered[1]-ordered[0] < 10: continue
+              groups[best].append((im.width*im.height,len(raw),scores[best],sha,im))
 
-          out=Path('/tmp/approved-sources'); out.mkdir(parents=True,exist_ok=True); selected={}
-          for ch,items in groups.items():
-              if not items: raise SystemExit(f'No candidate matched {ch}')
-              area,size,mse,name,im=max(items,key=lambda x:(x[0],x[1],-x[2]))
-              if mse>50: raise SystemExit(f'{ch}: visual fingerprint mismatch mse={mse}')
-              if im.width<700 or im.height<980: raise SystemExit(f'{ch}: source resolution too low {im.size}')
-              im.save(out/f'{ch}.png',format='PNG',optimize=True,compress_level=9)
-              selected[ch]={'candidate':name,'sourceSizePx':[im.width,im.height],'encodedBytes':size,'referenceThumbnailMse':mse,'sourcePixelSha256':hashlib.sha256(im.tobytes()).hexdigest()}
-              print('SELECTED',ch,name,im.size,'bytes',size,'mse',mse)
+          out=Path('/tmp/approved-sources'); out.mkdir(parents=True,exist_ok=True)
+          selected={}
+          for chapter,items in groups.items():
+              if not items: raise SystemExit(f'No approved candidate matched {chapter}')
+              # Prefer highest retained resolution, then highest payload size at that resolution.
+              area,size,mse,sha,im=max(items,key=lambda x:(x[0],x[1],-x[2]))
+              if mse>50: raise SystemExit(f'{chapter}: visual fingerprint mismatch mse={mse}')
+              if im.width<700 or im.height<980: raise SystemExit(f'{chapter}: retained source resolution too low {im.size}')
+              im.save(out/f'{chapter}.png',format='PNG',optimize=True,compress_level=9)
+              selected[chapter]={
+                  'sourceBlobSha':sha,
+                  'sourceSizePx':[im.width,im.height],
+                  'encodedImageBytes':size,
+                  'referenceThumbnailMse':mse,
+                  'sourcePixelSha256':hashlib.sha256(im.tobytes()).hexdigest()
+              }
+              print('SELECTED',chapter,sha,im.size,'bytes',size,'mse',mse)
           Path('/tmp/source-selection.json').write_text(json.dumps(selected,indent=2)+'\n')
           PY
 
-      - name: Build master-conformant approved frames
+      - name: Build Blood Angels-master conformant approved frames
         run: |
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
           from PIL import Image
           import hashlib
-          mp=Path('assets/art/blood-angels/frames/blood-angels-a4-portrait.png'); original=mp.read_bytes()
+          mp=Path('assets/art/blood-angels/frames/blood-angels-a4-portrait.png')
+          original=mp.read_bytes()
           assert hashlib.sha256(original).hexdigest()=='7877ff571f6de62f1d6205dc6a5155da8c98c9fecfcb7ba062adb1cdd6c0c100'
           master=Image.open(mp).convert('RGBA'); assert master.size==(2480,3508)
-          alpha=master.getchannel('A'); alpha_sha='60062d8cef7f606b138f1da93978345234c292c6c4b16a5e37310af16deef068'
+          alpha=master.getchannel('A')
+          alpha_sha='60062d8cef7f606b138f1da93978345234c292c6c4b16a5e37310af16deef068'
           assert hashlib.sha256(alpha.tobytes()).hexdigest()==alpha_sha
           for ch in ('dark-angels','black-templars','imperial-fists'):
               src=Image.open(f'/tmp/approved-sources/{ch}.png').convert('RGB')
-              out=src.resize((2480,3508),Image.Resampling.LANCZOS).convert('RGBA'); out.putalpha(alpha)
-              dest=Path(f'assets/art/{ch}/frames/{ch}-a4-portrait.png'); out.save(dest,format='PNG',optimize=True,compress_level=9)
+              out=src.resize((2480,3508),Image.Resampling.LANCZOS).convert('RGBA')
+              out.putalpha(alpha)
+              dest=Path(f'assets/art/{ch}/frames/{ch}-a4-portrait.png')
+              out.save(dest,format='PNG',optimize=True,compress_level=9)
               check=Image.open(dest).convert('RGBA')
-              assert check.size==(2480,3508) and hashlib.sha256(check.getchannel('A').tobytes()).hexdigest()==alpha_sha
-              print('FINAL',ch,'file',hashlib.sha256(dest.read_bytes()).hexdigest(),'rgba',hashlib.sha256(check.tobytes()).hexdigest())
-          assert mp.read_bytes()==original
+              assert check.size==(2480,3508)
+              assert hashlib.sha256(check.getchannel('A').tobytes()).hexdigest()==alpha_sha
+              print('FINAL',ch,'fileSha256',hashlib.sha256(dest.read_bytes()).hexdigest(),'rgbaSha256',hashlib.sha256(check.tobytes()).hexdigest())
+          assert mp.read_bytes()==original, 'Blood Angels master changed unexpectedly'
           PY
 
-      - name: Run complete validation suite
+      - name: Run complete Blood Angels and renderer validation suite
         run: |
           set -euo pipefail
           python3 tests/scripts/verify-blood-angels-master-conformance.py
@@ -139,22 +188,45 @@ jobs:
           grep -q 'v3.0.56 Blood Angels Master Conformance' index.html
           grep -q '3.0.56-blood-angels-master-conformance' src/core/app.js
 
-      - name: Write PASS report and clean release tree
+      - name: Write PASS report and construct clean release tree
         run: |
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
           from PIL import Image
           import hashlib,json,subprocess
-          sel=json.loads(Path('/tmp/source-selection.json').read_text()); master=Path('assets/art/blood-angels/frames/blood-angels-a4-portrait.png')
-          r={'version':'3.0.56','status':'PASS','approval':'user-visual-approved','geometryMaster':'blood-angels-master-skeleton-v1','masterAssetSha256':hashlib.sha256(master.read_bytes()).hexdigest(),'masterAlphaSha256':'60062d8cef7f606b138f1da93978345234c292c6c4b16a5e37310af16deef068','mainBeforePromotion':subprocess.check_output(['git','rev-parse','origin/main'],text=True).strip(),'sourceSelection':sel,'validation':'complete-frame-and-renderer-suite','finalAssets':{}}
+          sel=json.loads(Path('/tmp/source-selection.json').read_text())
+          master=Path('assets/art/blood-angels/frames/blood-angels-a4-portrait.png')
+          report={
+            'version':'3.0.56',
+            'status':'PASS',
+            'approval':'user-visual-approved',
+            'geometryMaster':'blood-angels-master-skeleton-v1',
+            'masterAssetSha256':hashlib.sha256(master.read_bytes()).hexdigest(),
+            'masterAlphaSha256':'60062d8cef7f606b138f1da93978345234c292c6c4b16a5e37310af16deef068',
+            'mainBeforePromotion':subprocess.check_output(['git','rev-parse','origin/main'],text=True).strip(),
+            'sourceSelection':sel,
+            'validation':'complete-frame-and-renderer-suite',
+            'finalAssets':{}
+          }
           for ch in ('dark-angels','black-templars','imperial-fists'):
               p=Path(f'assets/art/{ch}/frames/{ch}-a4-portrait.png'); im=Image.open(p).convert('RGBA')
-              r['finalAssets'][ch]={'path':str(p),'fileSha256':hashlib.sha256(p.read_bytes()).hexdigest(),'rgbaPixelSha256':hashlib.sha256(im.tobytes()).hexdigest(),'alphaSha256':hashlib.sha256(im.getchannel('A').tobytes()).hexdigest(),'sizePx':[im.width,im.height]}
-          d=Path('docs/reports/v3.0.56-final-artwork-promotion.json'); d.parent.mkdir(parents=True,exist_ok=True); d.write_text(json.dumps(r,indent=2)+'\n')
+              report['finalAssets'][ch]={
+                'path':str(p),
+                'fileSha256':hashlib.sha256(p.read_bytes()).hexdigest(),
+                'rgbaPixelSha256':hashlib.sha256(im.tobytes()).hexdigest(),
+                'alphaSha256':hashlib.sha256(im.getchannel('A').tobytes()).hexdigest(),
+                'sizePx':[im.width,im.height]
+              }
+          dest=Path('docs/reports/v3.0.56-final-artwork-promotion.json')
+          dest.parent.mkdir(parents=True,exist_ok=True)
+          dest.write_text(json.dumps(report,indent=2)+'\n')
           PY
+          # Remove every temporary artifact added after the original green v3.0.56 baseline.
           rm -rf tools/approved-source-candidates tools/approved-transport tools/__pycache__
-          rm -f .github/workflows/final-approved-artwork-v356.yml .github/workflows/final-approved-artwork-v356-main.yml .github/workflows/final-approved-artwork-v356-main-v2.yml
+          rm -f .github/workflows/final-approved-artwork-v356.yml
+          rm -f .github/workflows/final-approved-artwork-v356-main.yml
+          rm -f .github/workflows/final-approved-artwork-v356-main-v2.yml
           git add -A
           echo "FINAL_TREE=$(git write-tree)" >> "$GITHUB_ENV"
 
@@ -163,11 +235,14 @@ jobs:
           set -euo pipefail
           git fetch origin main
           test "$(git rev-parse origin/main)" = "f10858846d50ce241a2aa67182706f38acf92721"
-          final=$(printf '%s\n\n%s\n' 'v3.0.56: Blood Angels master conformance and approved final artwork' 'Promotes the Blood Angels master frame standard and the approved Dark Angels, Black Templars and Imperial Fists A4 artwork after the complete frame and renderer validation suite passed.' | git commit-tree "$FINAL_TREE" -p "$(git rev-parse origin/main)")
+          final=$(printf '%s\n\n%s\n' \
+            'v3.0.56: Blood Angels master conformance and approved final artwork' \
+            'Promotes the validated Blood Angels master frame standard and the user-approved Dark Angels, Black Templars and Imperial Fists A4 artwork.' \
+            | git commit-tree "$FINAL_TREE" -p "$(git rev-parse origin/main)")
           echo "FINAL_COMMIT=$final" >> "$GITHUB_ENV"
           git push origin "$final":refs/heads/main
 
-      - name: Verify remote main and align feature
+      - name: Independently verify remote main and align feature
         run: |
           set -euo pipefail
           git fetch origin main
@@ -180,9 +255,12 @@ jobs:
           assert r['masterAssetSha256']=='7877ff571f6de62f1d6205dc6a5155da8c98c9fecfcb7ba062adb1cdd6c0c100'
           assert r['masterAlphaSha256']=='60062d8cef7f606b138f1da93978345234c292c6c4b16a5e37310af16deef068'
           assert set(r['finalAssets'])=={'dark-angels','black-templars','imperial-fists'}
-          for x in r['finalAssets'].values(): assert x['sizePx']==[2480,3508] and x['alphaSha256']==r['masterAlphaSha256']
+          for x in r['finalAssets'].values():
+              assert x['sizePx']==[2480,3508]
+              assert x['alphaSha256']==r['masterAlphaSha256']
           PY
           test -z "$(git ls-tree -r --name-only origin/main | grep '^tools/approved-source-candidates/' || true)"
+          test -z "$(git ls-tree -r --name-only origin/main | grep '^tools/approved-transport/' || true)"
           test -z "$(git ls-tree -r --name-only origin/main | grep '^tools/__pycache__/' || true)"
           test -z "$(git ls-tree -r --name-only origin/main | grep '^.github/workflows/final-approved-artwork-v356' || true)"
           test "$(git show origin/main:assets/art/blood-angels/frames/blood-angels-a4-portrait.png | sha256sum | cut -d' ' -f1)" = "7877ff571f6de62f1d6205dc6a5155da8c98c9fecfcb7ba062adb1cdd6c0c100"
