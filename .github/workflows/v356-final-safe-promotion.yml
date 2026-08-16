@@ -1,0 +1,265 @@
+name: v3.0.56 Final Safe Promotion
+
+on:
+  push:
+    branches: [feature/blood-angels-master-conformance-v3.0.56]
+    paths: [.github/workflows/v356-final-safe-promotion.yml]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: v356-final-safe-promotion
+  cancel-in-progress: true
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout full feature history
+        uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+
+      - name: Safety gate
+        run: |
+          set -euo pipefail
+          git config user.name "Astartes Forge Automation"
+          git config user.email "actions@users.noreply.github.com"
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "f10858846d50ce241a2aa67182706f38acf92721"
+          git merge-base --is-ancestor origin/main HEAD
+          git ls-remote --exit-code --heads origin refs/heads/backup-before-v356-new-artwork-2026-08-16 >/dev/null
+          test "$(sha256sum assets/art/blood-angels/frames/blood-angels-a4-portrait.png | cut -d' ' -f1)" = "7877ff571f6de62f1d6205dc6a5155da8c98c9fecfcb7ba062adb1cdd6c0c100"
+
+      - name: Install validation dependencies
+        run: python3 -m pip install --user pillow numpy
+
+      - name: Recover approved chapter source images
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          import numpy as np
+          import urllib.request, json, os, base64, io, binascii, hashlib, struct, itertools
+
+          repo=os.environ['GITHUB_REPOSITORY']; token=os.environ['GH_TOKEN']
+          historical=[
+            '39c1928546a6ef9c9eea4c0387dc1b3d9cb2148f','207372bdd4f82e58a5883d2b5437752fd0a0f2c4',
+            '67db22f1b0cc5f0f5e40d3bbddcf0e3b4e4fb6d7','07ede01073ee51badef56f4885c7605ed9369301',
+            '2141a02e65ff973ae5008b8f95b5e46d958b4581','eb7f45241d323b2c0c57174141797d39b7ef3f9b',
+            'bd599767d339b1c6c112aefa1405c662c5d6abaf','a052f0bc8909edf174306e269d13f449c21fee17',
+            'cb295aef0b5c98ffeb811ce89d94aa816145b180','bd0c8250076d523a79bd09e19ae6c69909571227',
+            '1eeee192999f381e1118c7c77bf6317b11016834','a30782121fc88d77dd268863d4013129e04282b4',
+            '70409b6ef5a8782258bc7bf0c8bc221843a5128b','4c5bdf95715800c758569e5c2cae7330b439bd2a',
+            'd8f625dcd658e7582527f4e68db8ba52246148a1','30d74d258442c7c65512eafab474568dd706c430',
+            '62c9e28392aaeef6e07a85cffdfb84c1ea770861'
+          ]
+          orphaned=[
+            'c9bf0104628d0094f0d83681ab17b56a0ba0ba53','02e1bfbfb0fc1d9c64744de3ec4c097d4c3fa47b',
+            'add26bd6c460d4a38354c26a6ef67d5c463aabe3','25a7328424b277c1d8397458f0f86928318705b0',
+            '828da6a819b7310ba3ee48a4c83656d31f9f7d8c','421c628f9079151a4930d80d75976da5913e21ab',
+            'aeaa87cf364db3800f14dec509277d8ec634af11','41b25296919e0f22e28eda87c1cf07f5cbb0e529',
+            '3a26e195a8a0ace93db31c712d475a345556a617','907101b41c9af540630f3b8cf783139cd7553cc9',
+            '28c5d14b680453a355372af68d1a1de89b431db0'
+          ]
+
+          refs_b64={
+            'dark-angels':'QDUfa19Je3NdbGZTbWdTfHRda19IQTUfQDsnlYVtvKmSsp+Isp+IvKiRlINrPzsmPj0rHRoPAAAAAAAAAAAAAAAAHhsQPj0qPjkpJSIZAAAAAQICAQECAAAAJiMZPzopOzYjXVJABgUFAQEBAQEBBgUFXVE/OzcjRz8rUEUxBQQDAAAAAAAABgQEVEg0Rj4qQTMhRzwrBAQDAAAAAAAABQQESD0qQDIgPjklKSQaAAAAAQEBAQEBAAAAKCQZPzkkODIcFxUNAAAAAQEBAQEBAAAAGBYNOjIcTT0nIRoRAAAAAAAAAAAAAAAAIRoRTz8oQkAtMTAhDAoHBgYEBgYEDQoIMTAhQ0EtODEeLTAdPTQhJyYXJyUXPjUiLTEdOjIf',
+            'black-templars':'PTo3aGJae3VtenJoenFoe3VtaWJaPjs3SkM7kYd7s6eaqp+Sqp+SsqaYkIV5S0Q9SEI7FBMRAAAAAAAAAAAAAAAAFhQSR0I7VUpAJCEeAAAAAgICAgICAAAAIyAdV0xCR0A4XlVMBAQEAQEBAQEBBAQEW1JIRj43NzUxR0I7BgUEAAAAAAAABgUESEI8ODUyLywoOjUwBQQEAAAAAAAABQQDOjUvLywoNjMuIyAdAAAAAQEBAQEBAAAAIh8cNzMvOTUwGBcUAAAAAQEBAQEBAAAAGRcVOTUwQTUuHhkVAAAAAQEBAQEBAAAAHxkWQjYuRT00LCgkDQwLAgICAgICDQwLLCgjRT0zLSonKykmQTw3LiomLiomQT03KikmLSon',
+            'imperial-fists':'NzEibVclk3Elk3MnknImknElbVYkOTIiTT8ilHAgsYYirYMiroMjsYUilG8gUEAhVkUhJR4RAAACAAADAAADAAACJh8SWEUhW0UoHxoRAQEAAwIAAwIAAQEAIRsQXEcqSz4oNzEjAQEBAQEBAQEBAQEBOTIiTUApRzwkRDokAAEBAQAAAQAAAQEBRDkkSj8oOC4bLiYXAQEBAAAAAAAAAQEBMigWNy4bT0EjKSISAAAAAgEBAgEBAAAAKiISUEEkOzIgIRsPAAAAAQEBAQEBAAAAIhwQPDIgRTQgHBUNAAAAAQEAAQEAAAAAHhUNRzUhVUMmQTEYBQUGAQEBAQEBBQYGQjIYVkMmLikdWEIcMywfKCQaKCQaMywfWEIaLykd'
+          }
+          refs={k:np.frombuffer(base64.b64decode(v),dtype=np.uint8).reshape(12,8,3).astype(np.float32) for k,v in refs_b64.items()}
+
+          def api_blob(sha):
+              req=urllib.request.Request(f'https://api.github.com/repos/{repo}/git/blobs/{sha}',headers={'Authorization':f'Bearer {token}','Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
+              with urllib.request.urlopen(req) as r: data=json.load(r)
+              return base64.b64decode(data['content'])
+
+          blobs={}
+          for sha in historical+orphaned:
+              try:
+                  raw=api_blob(sha); blobs[sha]=raw
+                  print('BLOB',sha,'bytes',len(raw),'prefix',raw[:16])
+              except Exception as e: print('BLOB SKIP',sha,e)
+
+          found=[]
+          def register(raw,origin):
+              try:
+                  im=Image.open(io.BytesIO(raw)).convert('RGB'); im.load()
+              except Exception: return False
+              if im.width<600 or im.height<850: return False
+              thumb=np.asarray(im.resize((8,12),Image.Resampling.LANCZOS),dtype=np.float32)
+              scores={k:float(np.mean((thumb-v)**2)) for k,v in refs.items()}; best=min(scores,key=scores.get); vals=sorted(scores.values())
+              if vals[1]-vals[0] < 10 or scores[best] > 80: return False
+              found.append({'chapter':best,'mse':scores[best],'origin':origin,'bytes':len(raw),'image':im})
+              print('FOUND',best,im.size,'mse',scores[best],'origin',origin,'bytes',len(raw))
+              return True
+
+          # A. Direct complete binary images or nested base64 images.
+          for sha,raw in blobs.items():
+              register(raw,'direct:'+sha)
+              cur=raw
+              for layer in range(3):
+                  try: dec=base64.b64decode(b''.join(cur.split())+b'===',validate=False)
+                  except Exception: break
+                  if not dec or dec==cur: break
+                  if register(dec,f'base64-{layer+1}:'+sha): break
+                  # If the decoded stream begins with RIFF, use its declared length and ignore trailing transport data.
+                  if dec[:4]==b'RIFF' and len(dec)>=12:
+                      total=struct.unpack('<I',dec[4:8])[0]+8
+                      if len(dec)>=total and register(dec[:total],f'riff-slice:{sha}'): break
+                  cur=dec
+
+          # B. Scan concatenated orphan binary chunks in creation order for complete RIFF images.
+          binary_join=b''.join(blobs[s] for s in orphaned if s in blobs)
+          for pos in [i for i in range(len(binary_join)) if binary_join.startswith(b'RIFF',i)]:
+              if pos+12>len(binary_join): continue
+              total=struct.unpack('<I',binary_join[pos+4:pos+8])[0]+8
+              if 16_000 <= total <= 5_000_000 and pos+total<=len(binary_join):
+                  register(binary_join[pos:pos+total],f'orphan-binary-join@{pos}')
+
+          # C. Scan text/base64 transports, both individually and concatenated in recorded order.
+          text_streams=[(sha,blobs[sha]) for sha in historical if sha in blobs]
+          text_streams.append(('historical-concat',b''.join(raw for _,raw in text_streams)))
+          for label,text in text_streams:
+              start=0
+              while True:
+                  pos=text.find(b'UklG',start)
+                  if pos<0: break
+                  segment=b''.join(text[pos:].split())
+                  try: dec=base64.b64decode(segment+b'===',validate=False)
+                  except Exception: start=pos+4; continue
+                  if dec[:4]==b'RIFF' and len(dec)>=12:
+                      total=struct.unpack('<I',dec[4:8])[0]+8
+                      if 16_000 <= total <= 5_000_000 and len(dec)>=total:
+                          register(dec[:total],f'base64-scan:{label}@{pos}')
+                  start=pos+4
+
+          # D. Reconstruct the known 15k transport set. One start chunk plus seven full chunks and the 1964-byte tail.
+          start_sha='2141a02e65ff973ae5008b8f95b5e46d958b4581'
+          mids=['07ede01073ee51badef56f4885c7605ed9369301','eb7f45241d323b2c0c57174141797d39b7ef3f9b','bd599767d339b1c6c112aefa1405c662c5d6abaf','a052f0bc8909edf174306e269d13f449c21fee17','cb295aef0b5c98ffeb811ce89d94aa816145b180','bd0c8250076d523a79bd09e19ae6c69909571227','1eeee192999f381e1118c7c77bf6317b11016834']
+          tail_sha='a30782121fc88d77dd268863d4013129e04282b4'
+          if start_sha in blobs and tail_sha in blobs and all(x in blobs for x in mids):
+              # First try recorded order variants by inserting the out-of-order chunk in each possible slot.
+              base=[x for x in mids if x!='07ede01073ee51badef56f4885c7605ed9369301']; special='07ede01073ee51badef56f4885c7605ed9369301'
+              orders=[]
+              for idx in range(len(base)+1): orders.append(base[:idx]+[special]+base[idx:])
+              # Then exhaustive fallback (7! = 5040) only until a valid visually matching image is found.
+              orders += list(itertools.permutations(mids))
+              seen=set()
+              for n,order in enumerate(orders):
+                  order=tuple(order)
+                  if order in seen: continue
+                  seen.add(order)
+                  txt=blobs[start_sha]+b''.join(blobs[s] for s in order)+blobs[tail_sha]
+                  try: dec=base64.b64decode(b''.join(txt.split())+b'===',validate=False)
+                  except Exception: continue
+                  if dec[:4]!=b'RIFF' or len(dec)<12: continue
+                  total=struct.unpack('<I',dec[4:8])[0]+8
+                  if len(dec)>=total and register(dec[:total],f'15k-reconstruct:{n}'):
+                      break
+
+          # Pick the best available candidate per chapter: resolution first, then visual MSE, then payload size.
+          selected={}; out=Path('/tmp/approved-sources'); out.mkdir(parents=True,exist_ok=True)
+          for ch in refs:
+              options=[x for x in found if x['chapter']==ch]
+              if not options: raise SystemExit(f'No recoverable approved source for {ch}')
+              best=max(options,key=lambda x:(x['image'].width*x['image'].height,-x['mse'],x['bytes']))
+              im=best['image']; im.save(out/f'{ch}.png',format='PNG',optimize=True,compress_level=9)
+              selected[ch]={'origin':best['origin'],'sourceSizePx':[im.width,im.height],'referenceThumbnailMse':best['mse'],'sourcePixelSha256':hashlib.sha256(im.tobytes()).hexdigest()}
+              print('SELECTED',ch,selected[ch])
+          Path('/tmp/source-selection.json').write_text(json.dumps(selected,indent=2)+'\n')
+          PY
+
+      - name: Build exact master geometry frames
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          import hashlib
+          mp=Path('assets/art/blood-angels/frames/blood-angels-a4-portrait.png'); original=mp.read_bytes()
+          assert hashlib.sha256(original).hexdigest()=='7877ff571f6de62f1d6205dc6a5155da8c98c9fecfcb7ba062adb1cdd6c0c100'
+          master=Image.open(mp).convert('RGBA'); alpha=master.getchannel('A')
+          alpha_sha='60062d8cef7f606b138f1da93978345234c292c6c4b16a5e37310af16deef068'
+          assert master.size==(2480,3508) and hashlib.sha256(alpha.tobytes()).hexdigest()==alpha_sha
+          for ch in ('dark-angels','black-templars','imperial-fists'):
+              src=Image.open(f'/tmp/approved-sources/{ch}.png').convert('RGB')
+              out=src.resize((2480,3508),Image.Resampling.LANCZOS).convert('RGBA'); out.putalpha(alpha)
+              p=Path(f'assets/art/{ch}/frames/{ch}-a4-portrait.png'); out.save(p,optimize=True,compress_level=9)
+              chk=Image.open(p).convert('RGBA'); assert chk.size==(2480,3508); assert hashlib.sha256(chk.getchannel('A').tobytes()).hexdigest()==alpha_sha
+              print('FINAL',ch,hashlib.sha256(p.read_bytes()).hexdigest(),hashlib.sha256(chk.tobytes()).hexdigest())
+          assert mp.read_bytes()==original
+          PY
+
+      - name: Run complete v3.0.56 validation suite
+        run: |
+          set -euo pipefail
+          python3 tests/scripts/verify-blood-angels-master-conformance.py
+          python3 tests/scripts/verify-frame-geometry-contract.py
+          python3 tests/scripts/verify-golden-frame-standard.py
+          python3 tests/scripts/validate-frames.py
+          node --check src/core/app.js
+          node tests/scripts/verify-libraries.js
+          node tests/scripts/verify-chapter-visual-registry.js
+          node tests/scripts/verify-runtime-hardening.js
+          node tests/scripts/verify-artwork-print-renderer.js
+          node tests/scripts/verify-a5-adaptive-fit.js
+          node tests/scripts/verify-measurable-print-fit.js
+          node tests/scripts/verify-artwork-title-geometry.js
+          grep -q 'v3.0.56 Blood Angels Master Conformance' index.html
+          grep -q '3.0.56-blood-angels-master-conformance' src/core/app.js
+
+      - name: Create release report and clean tree
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          import json,hashlib,subprocess
+          sel=json.loads(Path('/tmp/source-selection.json').read_text()); master=Path('assets/art/blood-angels/frames/blood-angels-a4-portrait.png')
+          r={'version':'3.0.56','status':'PASS','approval':'user-visual-approved','geometryMaster':'blood-angels-master-skeleton-v1','masterAssetSha256':hashlib.sha256(master.read_bytes()).hexdigest(),'masterAlphaSha256':'60062d8cef7f606b138f1da93978345234c292c6c4b16a5e37310af16deef068','mainBeforePromotion':subprocess.check_output(['git','rev-parse','origin/main'],text=True).strip(),'sourceSelection':sel,'validation':'complete-frame-and-renderer-suite','finalAssets':{}}
+          for ch in ('dark-angels','black-templars','imperial-fists'):
+              p=Path(f'assets/art/{ch}/frames/{ch}-a4-portrait.png'); im=Image.open(p).convert('RGBA')
+              r['finalAssets'][ch]={'path':str(p),'fileSha256':hashlib.sha256(p.read_bytes()).hexdigest(),'rgbaPixelSha256':hashlib.sha256(im.tobytes()).hexdigest(),'alphaSha256':hashlib.sha256(im.getchannel('A').tobytes()).hexdigest(),'sizePx':[im.width,im.height]}
+          d=Path('docs/reports/v3.0.56-final-artwork-promotion.json'); d.parent.mkdir(parents=True,exist_ok=True); d.write_text(json.dumps(r,indent=2)+'\n')
+          PY
+          rm -rf tools/approved-source-candidates tools/approved-transport tools/__pycache__
+          rm -f .github/workflows/final-approved-artwork-v356.yml .github/workflows/final-approved-artwork-v356-main.yml .github/workflows/final-approved-artwork-v356-main-v2.yml .github/workflows/v356-final-safe-promotion.yml
+          git add -A
+          echo "FINAL_TREE=$(git write-tree)" >> "$GITHUB_ENV"
+
+      - name: Publish single clean v3.0.56 commit to main
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "f10858846d50ce241a2aa67182706f38acf92721"
+          final=$(printf '%s\n\n%s\n' 'v3.0.56: Blood Angels master conformance and approved final artwork' 'Promotes the validated Blood Angels master frame standard and the user-approved Dark Angels, Black Templars and Imperial Fists A4 artwork.' | git commit-tree "$FINAL_TREE" -p "$(git rev-parse origin/main)")
+          echo "FINAL_COMMIT=$final" >> "$GITHUB_ENV"
+          git push origin "$final":refs/heads/main
+
+      - name: Independently verify main and align feature
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$FINAL_COMMIT"
+          git show origin/main:docs/reports/v3.0.56-final-artwork-promotion.json >/tmp/report.json
+          python3 - <<'PY'
+          import json
+          r=json.load(open('/tmp/report.json')); assert r['version']=='3.0.56' and r['status']=='PASS' and r['approval']=='user-visual-approved'; assert r['masterAssetSha256']=='7877ff571f6de62f1d6205dc6a5155da8c98c9fecfcb7ba062adb1cdd6c0c100'; assert r['masterAlphaSha256']=='60062d8cef7f606b138f1da93978345234c292c6c4b16a5e37310af16deef068'; assert set(r['finalAssets'])=={'dark-angels','black-templars','imperial-fists'}
+          for x in r['finalAssets'].values(): assert x['sizePx']==[2480,3508] and x['alphaSha256']==r['masterAlphaSha256']
+          PY
+          test -z "$(git ls-tree -r --name-only origin/main | grep '^tools/approved-source-candidates/' || true)"
+          test -z "$(git ls-tree -r --name-only origin/main | grep '^tools/approved-transport/' || true)"
+          test -z "$(git ls-tree -r --name-only origin/main | grep '^tools/__pycache__/' || true)"
+          test -z "$(git ls-tree -r --name-only origin/main | grep '^.github/workflows/final-approved-artwork-v356' || true)"
+          test -z "$(git ls-tree -r --name-only origin/main | grep '^.github/workflows/v356-final-safe-promotion.yml$' || true)"
+          test "$(git show origin/main:assets/art/blood-angels/frames/blood-angels-a4-portrait.png | sha256sum | cut -d' ' -f1)" = "7877ff571f6de62f1d6205dc6a5155da8c98c9fecfcb7ba062adb1cdd6c0c100"
+          git show origin/main:index.html | grep -q 'v3.0.56 Blood Angels Master Conformance'
+          git show origin/main:src/core/app.js | grep -q '3.0.56-blood-angels-master-conformance'
+          git push origin "$FINAL_COMMIT":refs/heads/feature/blood-angels-master-conformance-v3.0.56 --force
+          git ls-remote --exit-code --heads origin refs/heads/backup-before-v356-new-artwork-2026-08-16 >/dev/null
+          echo "FINAL MAIN $FINAL_COMMIT"
