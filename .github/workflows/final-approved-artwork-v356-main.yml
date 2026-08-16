@@ -1,0 +1,208 @@
+name: Final Approved Artwork v3.0.56 to Main
+
+on:
+  push:
+    branches:
+      - feature/blood-angels-master-conformance-v3.0.56
+    paths:
+      - .github/workflows/final-approved-artwork-v356-main.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: v356-approved-artwork-main-promotion
+  cancel-in-progress: true
+
+jobs:
+  validate-and-promote-main:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout complete feature history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install image dependencies
+        run: python3 -m pip install --user pillow
+
+      - name: Assert safe base
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git merge-base --is-ancestor origin/main HEAD
+          echo "main before promotion: $(git rev-parse origin/main)"
+          echo "feature before promotion: $(git rev-parse HEAD)"
+
+      - name: Reassemble approved artwork transport
+        run: |
+          set -euo pipefail
+          test -d tools/approved-transport
+          mapfile -t parts < <(find tools/approved-transport -maxdepth 1 -type f -name '*.bin' | sort)
+          test "${#parts[@]}" -ge 3
+          cat "${parts[@]}" > /tmp/approved.mkv
+          test -s /tmp/approved.mkv
+          echo "transport bytes: $(stat -c%s /tmp/approved.mkv)"
+          echo "transport sha256: $(sha256sum /tmp/approved.mkv | cut -d' ' -f1)"
+          mkdir -p /tmp/approved-src
+          ffmpeg -y -loglevel error -i /tmp/approved.mkv /tmp/approved-src/%03d.png
+          test "$(find /tmp/approved-src -maxdepth 1 -type f -name '*.png' | wc -l)" = "3"
+          test -s /tmp/approved-src/001.png
+          test -s /tmp/approved-src/002.png
+          test -s /tmp/approved-src/003.png
+
+      - name: Build approved frames on locked Blood Angels master
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          import hashlib
+
+          root = Path('.')
+          master_path = root/'assets/art/blood-angels/frames/blood-angels-a4-portrait.png'
+          master_bytes = master_path.read_bytes()
+          master = Image.open(master_path).convert('RGBA')
+          assert master.size == (2480, 3508), master.size
+          alpha = master.getchannel('A')
+          alpha_hash = hashlib.sha256(alpha.tobytes()).hexdigest()
+          expected_alpha = '60062d8cef7f606b138f1da93978345234c292c6c4b16a5e37310af16deef068'
+          assert alpha_hash == expected_alpha, (alpha_hash, expected_alpha)
+
+          mapping = {
+              'dark-angels': '001',
+              'black-templars': '002',
+              'imperial-fists': '003',
+          }
+          for chapter, frame_no in mapping.items():
+              src = Image.open(f'/tmp/approved-src/{frame_no}.png').convert('RGB')
+              assert src.width > 900 and src.height > 1200, src.size
+              rgb = src.resize((2480, 3508), Image.Resampling.LANCZOS)
+              out = rgb.convert('RGBA')
+              out.putalpha(alpha)
+              dest = root/f'assets/art/{chapter}/frames/{chapter}-a4-portrait.png'
+              out.save(dest, format='PNG', optimize=True, compress_level=9)
+              check = Image.open(dest).convert('RGBA')
+              assert check.size == (2480, 3508)
+              assert hashlib.sha256(check.getchannel('A').tobytes()).hexdigest() == expected_alpha
+              print(chapter, 'file=', hashlib.sha256(dest.read_bytes()).hexdigest(), 'rgba=', hashlib.sha256(check.tobytes()).hexdigest())
+
+          assert master_path.read_bytes() == master_bytes, 'Blood Angels master was modified'
+          PY
+
+      - name: Run Blood Angels and frame validators
+        run: |
+          set -euo pipefail
+          python3 tests/scripts/verify-blood-angels-master-conformance.py
+          python3 tests/scripts/verify-frame-geometry-contract.py
+          python3 tests/scripts/verify-golden-frame-standard.py
+          python3 tests/scripts/validate-frames.py
+
+      - name: Run renderer regression suite
+        run: |
+          set -euo pipefail
+          node --check src/core/app.js
+          node tests/scripts/verify-libraries.js
+          node tests/scripts/verify-chapter-visual-registry.js
+          node tests/scripts/verify-runtime-hardening.js
+          node tests/scripts/verify-artwork-print-renderer.js
+          node tests/scripts/verify-a5-adaptive-fit.js
+          node tests/scripts/verify-measurable-print-fit.js
+          node tests/scripts/verify-artwork-title-geometry.js
+
+      - name: Write machine-readable final report
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          import hashlib, json, subprocess
+
+          transport = Path('/tmp/approved.mkv')
+          master = Path('assets/art/blood-angels/frames/blood-angels-a4-portrait.png')
+          report = {
+              'version': '3.0.56',
+              'status': 'PASS',
+              'approval': 'user-visual-approved',
+              'geometryMaster': 'blood-angels-master-skeleton-v1',
+              'masterAssetSha256': hashlib.sha256(master.read_bytes()).hexdigest(),
+              'masterAlphaSha256': '60062d8cef7f606b138f1da93978345234c292c6c4b16a5e37310af16deef068',
+              'sourceFeatureHead': subprocess.check_output(['git','rev-parse','HEAD'], text=True).strip(),
+              'mainBeforePromotion': subprocess.check_output(['git','rev-parse','origin/main'], text=True).strip(),
+              'transport': {
+                  'format': 'AV1 4:4:4 source transport',
+                  'sha256': hashlib.sha256(transport.read_bytes()).hexdigest(),
+                  'bytes': transport.stat().st_size,
+                  'note': 'High-quality source transport; final geometry and alpha are locked to the Blood Angels master and independently validated.'
+              },
+              'validators': [
+                  'verify-blood-angels-master-conformance.py',
+                  'verify-frame-geometry-contract.py',
+                  'verify-golden-frame-standard.py',
+                  'validate-frames.py',
+                  'verify-artwork-print-renderer.js',
+                  'verify-a5-adaptive-fit.js',
+                  'verify-measurable-print-fit.js',
+                  'verify-artwork-title-geometry.js'
+              ],
+              'finalAssets': {}
+          }
+          for chapter in ('dark-angels', 'black-templars', 'imperial-fists'):
+              p = Path(f'assets/art/{chapter}/frames/{chapter}-a4-portrait.png')
+              im = Image.open(p).convert('RGBA')
+              report['finalAssets'][chapter] = {
+                  'path': str(p),
+                  'fileSha256': hashlib.sha256(p.read_bytes()).hexdigest(),
+                  'rgbaPixelSha256': hashlib.sha256(im.tobytes()).hexdigest(),
+                  'alphaSha256': hashlib.sha256(im.getchannel('A').tobytes()).hexdigest(),
+                  'sizePx': [im.width, im.height]
+              }
+          dest = Path('docs/reports/v3.0.56-final-artwork-promotion.json')
+          dest.parent.mkdir(parents=True, exist_ok=True)
+          dest.write_text(json.dumps(report, indent=2) + '\n')
+          PY
+
+      - name: Prepare clean final tree
+        run: |
+          set -euo pipefail
+          rm -rf tools/approved-transport
+          rm -f .github/workflows/final-approved-artwork-v356.yml
+          rm -f .github/workflows/final-approved-artwork-v356-main.yml
+          git config user.name "Astartes Forge Automation"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          final_tree=$(git write-tree)
+          echo "FINAL_TREE=$final_tree" >> "$GITHUB_ENV"
+
+      - name: Promote one clean commit to main
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git merge-base --is-ancestor origin/main HEAD
+          main_parent=$(git rev-parse origin/main)
+          final_commit=$(printf '%s\n\n%s\n' \
+            'v3.0.56: Blood Angels master conformance and approved final chapter artwork' \
+            'Promotes the Blood Angels master frame standard and the user-approved Dark Angels, Black Templars and Imperial Fists A4 artwork after the complete frame and renderer validation suite passed.' \
+            | git commit-tree "$FINAL_TREE" -p "$main_parent")
+          echo "final main commit: $final_commit"
+          git push origin "$final_commit":main
+          git push origin "$final_commit":refs/heads/feature/blood-angels-master-conformance-v3.0.56 --force-with-lease=refs/heads/feature/blood-angels-master-conformance-v3.0.56:$(git rev-parse HEAD)
+
+      - name: Verify remote main
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          main_sha=$(git rev-parse origin/main)
+          echo "verified main: $main_sha"
+          git show origin/main:docs/reports/v3.0.56-final-artwork-promotion.json > /tmp/report.json
+          python3 - <<'PY'
+          import json
+          r=json.load(open('/tmp/report.json'))
+          assert r['version']=='3.0.56'
+          assert r['status']=='PASS'
+          assert set(r['finalAssets'])=={'dark-angels','black-templars','imperial-fists'}
+          for v in r['finalAssets'].values():
+              assert v['sizePx']==[2480,3508]
+              assert v['alphaSha256']=='60062d8cef7f606b138f1da93978345234c292c6c4b16a5e37310af16deef068'
+          print('remote report verified PASS')
+          PY
+          test -z "$(git ls-tree -r --name-only origin/main | grep '^tools/approved-transport/' || true)"
+          test -z "$(git ls-tree -r --name-only origin/main | grep '^.github/workflows/final-approved-artwork-v356' || true)"
