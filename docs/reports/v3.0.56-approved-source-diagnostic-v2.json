@@ -1,0 +1,143 @@
+{
+  "targets": {
+    "dark-angels": "510e73a6ebe678085c0ca85e0058bce90e9c617ea7b1bb7526f280bc5594d93b",
+    "black-templars": "26fea1c9653ee564c2bdffda0feda14be6856719e8cadcf6c414f9baf7969df4",
+    "imperial-fists": "fce954f877d7f1989ddb4243d919585ada738639621b09ee9113cc0afc50e5a6"
+  },
+  "candidates": [
+    {
+      "candidateSha": "07ede01073ee51badef56f4885c7605ed9369301",
+      "file": "tools/approved-source-candidates/07ede01073ee51badef56f4885c7605ed9369301.bin",
+      "decodedBytes": 11250,
+      "decodedSha256": "ab671e6f075ffdbb0e0a46cf1c9e761a696714cc2b73a79a34907448af17db6b",
+      "riffChunk": "{\ufffdU\ufffd",
+      "error": "UnidentifiedImageError: cannot identify image file <_io.BytesIO object at 0x7f783ccc6520>"
+    },
+    {
+      "candidateSha": "1eeee192999f381e1118c7c77bf6317b11016834",
+      "file": "tools/approved-source-candidates/1eeee192999f381e1118c7c77bf6317b11016834.bin",
+      "decodedBytes": 11250,
+      "decodedSha256": "ee1d77cd9ad35114fd2694a27a580f16a2a4dee074e308c4d77dcaecdb86ae71",
+      "riffChunk": "S:iN",
+      "error": "UnidentifiedImageError: cannot identify image file <_io.BytesIO object at 0x7f783ccc6520>"
+    },
+    {
+      "candidateSha": "207372bdd4f82e58a5883d2b5437752fd0a0f2c4",
+      "file": "tools/approved-source-candidates/207372bdd4f82e58a5883d2b5437752fd0a0f2c4.bin",
+      "decodedBytes": 6000,
+      "decodedSha256": "a0cc119f154d6f626c3d29a7634da08439b60eaea5a3fbe83bd977539b3d9b89",
+      "riffChunk": "VP8 ",
+      "error": "OSError: could not create decoder object"
+    },
+    {
+      "candidateSha": "2141a02e65ff973ae5008b8f95b5e46d958b4581",
+      "file": "tools/approved-source-candidates/2141a02e65ff973ae5008b8f95b5e46d958b4581.bin",
+      "decodedBytes": 11250,
+      "decodedSha256": "c3e783e5b716af96b0b9faa4ea91cbba937405413a97058cd31131d584597c5e",
+      "riffChunk": "VP8 ",
+      "error": "OSError: could not create decoder object"
+    },
+    {
+      "candidateSha": "30d74d258442c7c65512eafab474568dd706c430",
+      "file": "tools/approved-source-candidates/30d74d258442c7c65512eafab474568dd706c430.bin",
+      "decodedBytes": 3,
+      "decodedSha256": "6617aa88a72e6b526b88cbceda388a7b52a0e856148a12d9b8429cd2a53a3ea4",
+      "riffChunk": "",
+      "error": "UnidentifiedImageError: cannot identify image file <_io.BytesIO object at 0x7f783ccc6520>"
+    },
+    {
+      "candidateSha": "39c1928546a6ef9c9eea4c0387dc1b3d9cb2148f",
+      "file": "tools/approved-source-candidates/39c1928546a6ef9c9eea4c0387dc1b3d9cb2148f.bin",
+      "decodedBytes": 7500,
+      "decodedSha256": "aef3b43e38de10c7e95f946200b37d8483683955ee98d2bcc5c764806cd1c284",
+      "riffChunk": "VP8 ",
+      "error": "OSError: could not create decoder object"
+    },
+    {
+      "candidateSha": "4c5bdf95715800c758569e5c2cae7330b439bd2a",
+      "file": "tools/approved-source-candidates/4c5bdf95715800c758569e5c2cae7330b439bd2a.bin",
+      "decodedBytes": 10052,
+      "decodedSha256": "cbcb06bf09715ac88bb87250ad9cffef900865907847d4360ea92c8bc3aabc48",
+      "riffChunk": "VP8 ",
+      "error": "OSError: could not create decoder object"
+    },
+    {
+      "candidateSha": "62c9e28392aaeef6e07a85cffdfb84c1ea770861",
+      "file": "tools/approved-source-candidates/62c9e28392aaeef6e07a85cffdfb84c1ea770861.bin",
+      "decodedBytes": 84817,
+      "decodedSha256": "7218a88ac01404b1f2842f2eb27f310d85fb2a49899d1721969c7b69ba490f92",
+      "riffChunk": "VP8 ",
+      "error": "OSError: could not create decoder object"
+    },
+    {
+      "candidateSha": "67db22f1b0cc5f0f5e40d3bbddcf0e3b4e4fb6d7",
+      "file": "tools/approved-source-candidates/67db22f1b0cc5f0f5e40d3bbddcf0e3b4e4fb6d7.bin",
+      "decodedBytes": 9000,
+      "decodedSha256": "25182695551d1c3cec7bed8ce3c3be5d7cc6236050ceb956778f99f5eb76f7d4",
+      "riffChunk": "VP8 ",
+      "error": "OSError: could not create decoder object"
+    },
+    {
+      "candidateSha": "70409b6ef5a8782258bc7bf0c8bc221843a5128b",
+      "file": "tools/approved-source-candidates/70409b6ef5a8782258bc7bf0c8bc221843a5128b.bin",
+      "error": "Error: Invalid base64-encoded string: number of data characters (14429) cannot be 1 more than a multiple of 4"
+    },
+    {
+      "candidateSha": "a052f0bc8909edf174306e269d13f449c21fee17",
+      "file": "tools/approved-source-candidates/a052f0bc8909edf174306e269d13f449c21fee17.bin",
+      "decodedBytes": 11250,
+      "decodedSha256": "4fc6194a3e5ed3f5bebb1c0a84ff19035f6906e47d4b901ac91d177ed43ef65e",
+      "riffChunk": "\ufffd\ufffd\ufffd\ufffd",
+      "error": "UnidentifiedImageError: cannot identify image file <_io.BytesIO object at 0x7f783b771990>"
+    },
+    {
+      "candidateSha": "a30782121fc88d77dd268863d4013129e04282b4",
+      "file": "tools/approved-source-candidates/a30782121fc88d77dd268863d4013129e04282b4.bin",
+      "decodedBytes": 1472,
+      "decodedSha256": "a232d2ffafeacbfbbfa6c77b331909628ee952c78338428fd062e471fd5f9595",
+      "riffChunk": "u\ufffd@\ufffd",
+      "error": "UnidentifiedImageError: cannot identify image file <_io.BytesIO object at 0x7f783b771990>"
+    },
+    {
+      "candidateSha": "bd0c8250076d523a79bd09e19ae6c69909571227",
+      "file": "tools/approved-source-candidates/bd0c8250076d523a79bd09e19ae6c69909571227.bin",
+      "decodedBytes": 11250,
+      "decodedSha256": "831f2c20fb56e58250f93312bf74b7d599569e61f2fe861fc62e7ee04790ccec",
+      "riffChunk": "i\ufffd\ufffdN",
+      "error": "UnidentifiedImageError: cannot identify image file <_io.BytesIO object at 0x7f783b771990>"
+    },
+    {
+      "candidateSha": "bd599767d339b1c6c112aefa1405c662c5d6abaf",
+      "file": "tools/approved-source-candidates/bd599767d339b1c6c112aefa1405c662c5d6abaf.bin",
+      "decodedBytes": 11250,
+      "decodedSha256": "5c605aa30cbc092ca1c2c63ec60540faf8b788b8fa50f7dd8772e934fe159ef0",
+      "riffChunk": ";\ufffd(4",
+      "error": "UnidentifiedImageError: cannot identify image file <_io.BytesIO object at 0x7f783b771990>"
+    },
+    {
+      "candidateSha": "cb295aef0b5c98ffeb811ce89d94aa816145b180",
+      "file": "tools/approved-source-candidates/cb295aef0b5c98ffeb811ce89d94aa816145b180.bin",
+      "decodedBytes": 11250,
+      "decodedSha256": "ae54a2019f6c72fcc9129dff190842c4066060bf98f8fc74912706cb0f2b46aa",
+      "riffChunk": "V\ufffdL\ufffd",
+      "error": "UnidentifiedImageError: cannot identify image file <_io.BytesIO object at 0x7f783b771990>"
+    },
+    {
+      "candidateSha": "d8f625dcd658e7582527f4e68db8ba52246148a1",
+      "file": "tools/approved-source-candidates/d8f625dcd658e7582527f4e68db8ba52246148a1.bin",
+      "decodedBytes": 9425,
+      "decodedSha256": "57ad9f8080a31bf47bbcac679487a73d1dc8214ea760fbe80e672bb863c2e12f",
+      "riffChunk": "VP8 ",
+      "error": "OSError: could not create decoder object"
+    },
+    {
+      "candidateSha": "eb7f45241d323b2c0c57174141797d39b7ef3f9b",
+      "file": "tools/approved-source-candidates/eb7f45241d323b2c0c57174141797d39b7ef3f9b.bin",
+      "decodedBytes": 11250,
+      "decodedSha256": "4235e37473244a7b86ad685b5f211dc8014a9fbd88d38fa488bb5696a7c30098",
+      "riffChunk": "\ufffd\ufffd\ufffd\u000e",
+      "error": "UnidentifiedImageError: cannot identify image file <_io.BytesIO object at 0x7f783b771b20>"
+    }
+  ],
+  "matches": {}
+}
