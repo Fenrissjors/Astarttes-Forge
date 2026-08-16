@@ -1,6 +1,5 @@
 name: Final Approved Artwork Promotion v3.0.56
 
-# Deterministic recovery from already-uploaded Git blobs.
 on:
   push:
     branches: [feature/blood-angels-master-conformance-v3.0.56]
@@ -17,7 +16,7 @@ jobs:
         with:
           fetch-depth: 0
       - run: python3 -m pip install --user pillow
-      - name: Recover exact approved source pixels from GitHub blobs
+      - name: Recover exact approved source pixels from nested-base64 Git blobs
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -25,37 +24,7 @@ jobs:
           from PIL import Image
           from pathlib import Path
           import urllib.request, json, base64, io, hashlib, os
-
-          candidates='''
-          39c1928546a6ef9c9eea4c0387dc1b3d9cb2148f
-          207372bdd4f82e58a5883d2b5437752fd0a0f2c4
-          67db22f1b0cc5f0f5e40d3bbddcf0e3b4e4fb6d7
-          07ede01073ee51badef56f4885c7605ed9369301
-          2141a02e65ff973ae5008b8f95b5e46d958b4581
-          eb7f45241d323b2c0c57174141797d39b7ef3f9b
-          bd599767d339b1c6c112aefa1405c662c5d6abaf
-          a052f0bc8909edf174306e269d13f449c21fee17
-          cb295aef0b5c98ffeb811ce89d94aa816145b180
-          bd0c8250076d523a79bd09e19ae6c69909571227
-          1eeee192999f381e1118c7c77bf6317b11016834
-          a30782121fc88d77dd268863d4013129e04282b4
-          70409b6ef5a8782258bc7bf0c8bc221843a5128b
-          4c5bdf95715800c758569e5c2cae7330b439bd2a
-          d8f625dcd658e7582527f4e68db8ba52246148a1
-          30d74d258442c7c65512eafab474568dd706c430
-          62c9e28392aaeef6e07a85cffdfb84c1ea770861
-          c9bf0104628d0094f0d83681ab17b56a0ba0ba53
-          02e1bfbfb0fc1d9c64744de3ec4c097d4c3fa47b
-          add26bd6c460d4a38354c26a6ef67d5c463aabe3
-          25a7328424b277c1d8397458f0f86928318705b0
-          828da6a819b7310ba3ee48a4c83656d31f9f7d8c
-          421c628f9079151a4930d80d75976da5913e21ab
-          aeaa87cf364db3800f14dec509277d8ec634af11
-          41b25296919e0f22e28eda87c1cf07f5cbb0e529
-          3a26e195a8a0ace93db31c712d475a345556a617
-          907101b41c9af540630f3b8cf783139cd7553cc9
-          28c5d14b680453a355372af68d1a1de89b431db0
-          '''.split()
+          candidates='''39c1928546a6ef9c9eea4c0387dc1b3d9cb2148f 207372bdd4f82e58a5883d2b5437752fd0a0f2c4 67db22f1b0cc5f0f5e40d3bbddcf0e3b4e4fb6d7 07ede01073ee51badef56f4885c7605ed9369301 2141a02e65ff973ae5008b8f95b5e46d958b4581 eb7f45241d323b2c0c57174141797d39b7ef3f9b bd599767d339b1c6c112aefa1405c662c5d6abaf a052f0bc8909edf174306e269d13f449c21fee17 cb295aef0b5c98ffeb811ce89d94aa816145b180 bd0c8250076d523a79bd09e19ae6c69909571227 1eeee192999f381e1118c7c77bf6317b11016834 a30782121fc88d77dd268863d4013129e04282b4 70409b6ef5a8782258bc7bf0c8bc221843a5128b 4c5bdf95715800c758569e5c2cae7330b439bd2a d8f625dcd658e7582527f4e68db8ba52246148a1 30d74d258442c7c65512eafab474568dd706c430 62c9e28392aaeef6e07a85cffdfb84c1ea770861 c9bf0104628d0094f0d83681ab17b56a0ba0ba53 02e1bfbfb0fc1d9c64744de3ec4c097d4c3fa47b add26bd6c460d4a38354c26a6ef67d5c463aabe3 25a7328424b277c1d8397458f0f86928318705b0 828da6a819b7310ba3ee48a4c83656d31f9f7d8c 421c628f9079151a4930d80d75976da5913e21ab aeaa87cf364db3800f14dec509277d8ec634af11 41b25296919e0f22e28eda87c1cf07f5cbb0e529 3a26e195a8a0ace93db31c712d475a345556a617 907101b41c9af540630f3b8cf783139cd7553cc9 28c5d14b680453a355372af68d1a1de89b431db0'''.split()
           expected={
             'dark-angels':'510e73a6ebe678085c0ca85e0058bce90e9c617ea7b1bb7526f280bc5594d93b',
             'black-templars':'26fea1c9653ee564c2bdffda0feda14be6856719e8cadcf6c414f9baf7969df4',
@@ -68,7 +37,13 @@ jobs:
             try:
               with urllib.request.urlopen(req) as r: data=json.load(r)
               raw=base64.b64decode(data['content'])
-              im=Image.open(io.BytesIO(raw)).convert('RGB'); im.load()
+              # Earlier connector uploads stored a base64 image string as UTF-8 blob content.
+              for depth in (0,1):
+                try:
+                  im=Image.open(io.BytesIO(raw)).convert('RGB'); im.load(); break
+                except Exception:
+                  if depth==0: raw=base64.b64decode(raw,validate=False)
+                  else: raise
             except Exception as e:
               print('SKIP',sha,type(e).__name__,e); continue
             h=hashlib.sha256(im.tobytes()).hexdigest()
@@ -78,7 +53,7 @@ jobs:
                 p=out/f'{ch}.png'; im.save(p,optimize=True,compress_level=9); found[ch]=p
                 print('EXACT_MATCH',ch,sha)
           missing=set(expected)-set(found)
-          if missing: raise SystemExit('Exact approved source pixels unavailable in existing blobs: '+', '.join(sorted(missing)))
+          if missing: raise SystemExit('Exact approved source pixels unavailable: '+', '.join(sorted(missing)))
           PY
       - name: Rebuild exact approved A4 frames on Blood Angels master alpha
         run: |
@@ -117,6 +92,22 @@ jobs:
           node tests/scripts/verify-a5-adaptive-fit.js
           node tests/scripts/verify-measurable-print-fit.js
           node tests/scripts/verify-artwork-title-geometry.js
+      - name: Write promotion report
+        run: |
+          python3 - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          expected={
+            'dark-angels':'1780a403959a93249dce5f40ff75bdf66e8f0faee9a15f53383933ddb423b0e8',
+            'black-templars':'0e42bb11601ac2b9fdbbcdf9c0271b7c6825d277ff78d507f4971984c764919d',
+            'imperial-fists':'e723a58348a67e826becc6928b6034fd969789c9a948101a87ce96b6af38ae95'
+          }
+          report={'version':'3.0.56','status':'PASS','approval':'user-visual-approved','geometryMaster':'blood-angels-master-skeleton-v1','approvedRgbaSha256':expected,'finalAssets':{}}
+          for ch in expected:
+            p=Path(f'assets/art/{ch}/frames/{ch}-a4-portrait.png')
+            report['finalAssets'][ch]={'path':str(p),'fileSha256':hashlib.sha256(p.read_bytes()).hexdigest()}
+          dest=Path('docs/reports/v3.0.56-final-artwork-promotion.json'); dest.parent.mkdir(parents=True,exist_ok=True); dest.write_text(json.dumps(report,indent=2)+'\n')
+          PY
       - name: Commit validated exact approved frames
         run: |
           rm -rf tools/approved-source-candidates
