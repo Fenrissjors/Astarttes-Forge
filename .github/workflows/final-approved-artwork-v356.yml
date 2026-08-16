@@ -13,8 +13,6 @@ permissions:
 jobs:
   build-and-validate-approved-artwork:
     runs-on: ubuntu-latest
-    env:
-      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout complete history
         uses: actions/checkout@v4
@@ -24,93 +22,53 @@ jobs:
       - name: Install image dependencies
         run: python3 -m pip install --user pillow
 
-      - name: Recover exact approved source pixels
+      - name: Recover exact approved source pixels from attached candidates
         run: |
           python3 - <<'PY'
           from pathlib import Path
           from PIL import Image
-          import urllib.request, json, os, base64, io, hashlib, binascii
+          import base64, io, hashlib, binascii, json
 
-          repo=os.environ['GITHUB_REPOSITORY']
-          token=os.environ['GH_TOKEN']
-          candidates=[
-            '39c1928546a6ef9c9eea4c0387dc1b3d9cb2148f',
-            '207372bdd4f82e58a5883d2b5437752fd0a0f2c4',
-            '67db22f1b0cc5f0f5e40d3bbddcf0e3b4e4fb6d7',
-            '07ede01073ee51badef56f4885c7605ed9369301',
-            '2141a02e65ff973ae5008b8f95b5e46d958b4581',
-            'eb7f45241d323b2c0c57174141797d39b7ef3f9b',
-            'bd599767d339b1c6c112aefa1405c662c5d6abaf',
-            'a052f0bc8909edf174306e269d13f449c21fee17',
-            'cb295aef0b5c98ffeb811ce89d94aa816145b180',
-            'bd0c8250076d523a79bd09e19ae6c69909571227',
-            '1eeee192999f381e1118c7c77bf6317b11016834',
-            'a30782121fc88d77dd268863d4013129e04282b4',
-            '70409b6ef5a8782258bc7bf0c8bc221843a5128b',
-            '4c5bdf95715800c758569e5c2cae7330b439bd2a',
-            'd8f625dcd658e7582527f4e68db8ba52246148a1',
-            '30d74d258442c7c65512eafab474568dd706c430',
-            '62c9e28392aaeef6e07a85cffdfb84c1ea770861',
-            'c9bf0104628d0094f0d83681ab17b56a0ba0ba53',
-            '02e1bfbfb0fc1d9c64744de3ec4c097d4c3fa47b',
-            'add26bd6c460d4a38354c26a6ef67d5c463aabe3',
-            '25a7328424b277c1d8397458f0f86928318705b0',
-            '828da6a819b7310ba3ee48a4c83656d31f9f7d8c',
-            '421c628f9079151a4930d80d75976da5913e21ab',
-            'aeaa87cf364db3800f14dec509277d8ec634af11',
-            '41b25296919e0f22e28eda87c1cf07f5cbb0e529',
-            '3a26e195a8a0ace93db31c712d475a345556a617',
-            '907101b41c9af540630f3b8cf783139cd7553cc9',
-            '28c5d14b680453a355372af68d1a1de89b431db0'
-          ]
           expected={
             'dark-angels':'510e73a6ebe678085c0ca85e0058bce90e9c617ea7b1bb7526f280bc5594d93b',
             'black-templars':'26fea1c9653ee564c2bdffda0feda14be6856719e8cadcf6c414f9baf7969df4',
             'imperial-fists':'fce954f877d7f1989ddb4243d919585ada738639621b09ee9113cc0afc50e5a6'
           }
-          found={}
+          source_dir=Path('tools/approved-source-candidates')
           out=Path('/tmp/approved-sources'); out.mkdir(parents=True,exist_ok=True)
+          found={}
 
           def image_from_payload(payload):
             trials=[payload]
-            # Several source blobs were deliberately stored as base64 text. Decode
-            # up to two nested layers, but only accept data Pillow can actually open.
-            for _ in range(2):
+            for _ in range(3):
               try:
                 compact=b''.join(trials[-1].split())
                 decoded=base64.b64decode(compact,validate=True)
-                if decoded and decoded != trials[-1]: trials.append(decoded)
+                if not decoded or decoded==trials[-1]: break
+                trials.append(decoded)
               except (binascii.Error,ValueError):
                 break
             for raw in trials:
               try:
                 im=Image.open(io.BytesIO(raw)).convert('RGB'); im.load()
-                return im,raw
+                return im
               except Exception:
                 pass
-            return None,None
+            return None
 
-          for sha in candidates:
-            req=urllib.request.Request(
-              f'https://api.github.com/repos/{repo}/git/blobs/{sha}',
-              headers={'Authorization':f'Bearer {token}','Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}
-            )
-            try:
-              with urllib.request.urlopen(req) as r: data=json.load(r)
-              payload=base64.b64decode(data['content'])
-              im,raw=image_from_payload(payload)
-              if im is None: continue
-              pixel_hash=hashlib.sha256(im.tobytes()).hexdigest()
-              print('IMAGE',sha,im.size,pixel_hash)
-              for chapter,wanted in expected.items():
-                if pixel_hash==wanted and chapter not in found:
-                  if im.size!=(1055,1491): raise SystemExit(f'{chapter}: unexpected source size {im.size}')
-                  dest=out/f'{chapter}.png'
-                  im.save(dest,format='PNG',optimize=True,compress_level=9)
-                  found[chapter]={'blob':sha,'pixelSha256':pixel_hash}
-                  print('EXACT MATCH',chapter,sha)
-            except Exception as exc:
-              print('SKIP',sha,type(exc).__name__,str(exc)[:160])
+          for path in sorted(source_dir.glob('*.bin')):
+            im=image_from_payload(path.read_bytes())
+            if im is None:
+              print('NOT IMAGE',path.name,path.stat().st_size)
+              continue
+            pixel_hash=hashlib.sha256(im.tobytes()).hexdigest()
+            print('IMAGE',path.name,im.size,pixel_hash)
+            for chapter,wanted in expected.items():
+              if pixel_hash==wanted and chapter not in found:
+                if im.size!=(1055,1491): raise SystemExit(f'{chapter}: unexpected source size {im.size}')
+                im.save(out/f'{chapter}.png',format='PNG',optimize=True,compress_level=9)
+                found[chapter]={'candidate':path.name,'pixelSha256':pixel_hash}
+                print('EXACT MATCH',chapter,path.name)
 
           missing=set(expected)-set(found)
           if missing:
@@ -118,7 +76,7 @@ jobs:
           Path('/tmp/source-selection.json').write_text(json.dumps(found,indent=2)+'\n')
           PY
 
-      - name: Build exact approved Blood Angels-master frames
+      - name: Build exact visually approved Blood Angels-master frames
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -128,6 +86,8 @@ jobs:
           master=Image.open(root/'assets/art/blood-angels/frames/blood-angels-a4-portrait.png').convert('RGBA')
           if master.size!=(2480,3508): raise SystemExit('Blood Angels master dimension changed')
           alpha=master.getchannel('A')
+          if hashlib.sha256(alpha.tobytes()).hexdigest()!='60062d8cef7f606b138f1da93978345234c292c6c4b16a5e37310af16deef068':
+            raise SystemExit('Blood Angels master alpha changed')
           expected_rgba={
             'dark-angels':'1780a403959a93249dce5f40ff75bdf66e8f0faee9a15f53383933ddb423b0e8',
             'black-templars':'0e42bb11601ac2b9fdbbcdf9c0271b7c6825d277ff78d507f4971984c764919d',
@@ -195,13 +155,10 @@ jobs:
 
       - name: Commit validated final artwork to feature branch
         run: |
+          rm -rf tools/approved-source-candidates
           rm -f .github/workflows/final-approved-artwork-v356.yml
           git config user.name "Astartes Forge Automation"
           git config user.email "actions@users.noreply.github.com"
-          git add assets/art/dark-angels/frames/dark-angels-a4-portrait.png \
-                  assets/art/black-templars/frames/black-templars-a4-portrait.png \
-                  assets/art/imperial-fists/frames/imperial-fists-a4-portrait.png \
-                  docs/reports/v3.0.56-final-artwork-promotion.json \
-                  .github/workflows/final-approved-artwork-v356.yml
+          git add -A
           git commit -m "v3.0.56: promote approved Dark Angels, Black Templars and Imperial Fists artwork"
           git push origin HEAD:${GITHUB_REF_NAME}
