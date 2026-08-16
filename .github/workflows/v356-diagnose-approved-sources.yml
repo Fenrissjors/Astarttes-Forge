@@ -1,0 +1,65 @@
+name: Diagnose v3.0.56 Approved Sources
+
+on:
+  push:
+    branches:
+      - feature/blood-angels-master-conformance-v3.0.56
+    paths:
+      - .github/workflows/v356-diagnose-approved-sources.yml
+
+permissions:
+  contents: write
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Pillow
+        run: python3 -m pip install --user pillow
+      - name: Diagnose archived source blobs
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          import base64, hashlib, io, json
+
+          targets = {
+            'dark-angels': '510e73a6ebe678085c0ca85e0058bce90e9c617ea7b1bb7526f280bc5594d93b',
+            'black-templars': '26fea1c9653ee564c2bdffda0feda14be6856719e8cadcf6c414f9baf7969df4',
+            'imperial-fists': 'fce954f877d7f1989ddb4243d919585ada738639621b09ee9113cc0afc50e5a6',
+          }
+          report = {'targets': targets, 'candidates': [], 'matches': {}}
+          root = Path('tools/approved-source-candidates')
+          for p in sorted(root.glob('*.bin')):
+            rec = {'file': str(p), 'candidateSha': p.stem}
+            try:
+              text = p.read_text().strip()
+              raw = base64.b64decode(text, validate=True)
+              rec['decodedBytes'] = len(raw)
+              rec['decodedSha256'] = hashlib.sha256(raw).hexdigest()
+              rec['riffChunk'] = raw[12:16].decode('ascii', 'replace') if len(raw) >= 16 else ''
+              im = Image.open(io.BytesIO(raw)).convert('RGB')
+              im.load()
+              rec['size'] = [im.width, im.height]
+              rec['rgbSha256'] = hashlib.sha256(im.tobytes()).hexdigest()
+              rec['format'] = Image.open(io.BytesIO(raw)).format
+              for chapter, target in targets.items():
+                if rec['rgbSha256'] == target:
+                  report['matches'][chapter] = p.stem
+            except Exception as e:
+              rec['error'] = f'{type(e).__name__}: {e}'
+            report['candidates'].append(rec)
+          out = Path('docs/reports/v3.0.56-approved-source-diagnostic.json')
+          out.parent.mkdir(parents=True, exist_ok=True)
+          out.write_text(json.dumps(report, indent=2) + '\n')
+          print(json.dumps(report, indent=2))
+          PY
+      - name: Commit diagnostic report
+        run: |
+          git config user.name "Astartes Forge Automation"
+          git config user.email "actions@users.noreply.github.com"
+          git add docs/reports/v3.0.56-approved-source-diagnostic.json
+          git rm .github/workflows/v356-diagnose-approved-sources.yml
+          git commit -m "v3.0.56: record approved artwork source diagnostic"
+          git push origin HEAD:${GITHUB_REF_NAME}
