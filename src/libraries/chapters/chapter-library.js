@@ -143,7 +143,10 @@
 
     if(typeof factionNameFor==='function'){
       const originalFactionNameFor=factionNameFor;
-      factionNameFor=function(unit){ if(activeFaction()==='orks') return 'Orks'; return originalFactionNameFor(unit); };
+      factionNameFor=function(unit){
+        const faction=factions[activeFaction()];
+        return faction?.chapterSystem===false ? faction.name : originalFactionNameFor(unit);
+      };
     }
     if(typeof canUseArtworkPrintPage==='function'){
       const originalCanUseArtworkPrintPage=canUseArtworkPrintPage;
