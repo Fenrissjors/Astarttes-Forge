@@ -1,0 +1,16 @@
+name: Beta roster checks
+on:
+  push:
+    branches: [beta]
+permissions:
+  contents: read
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: python3 tests/scripts/check-import.py
+      - run: node tests/scripts/verify-necrons-rules.js
