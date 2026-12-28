@@ -1,4 +1,4 @@
-const APP_VERSION = '4.2.1-new-recruit';
+const APP_VERSION = '4.3.0-beta';
 const RULES_LIBRARY = window.ASTARTES_RULES_LIBRARY || null;
 const EDITION_SCHEMA_LIBRARY = window.ASTARTES_EDITION_SCHEMA_LIBRARY || null;
 const CHAPTER_LIBRARY = window.ASTARTES_CHAPTER_LIBRARY || null;

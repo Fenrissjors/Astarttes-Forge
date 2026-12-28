@@ -1,0 +1,18 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Astartes Forge Beta",
+  "version": "4.3.0",
+  "identifier": "nl.fenrissjors.astartesforge.beta",
+  "build": {"frontendDist": "../dist", "beforeBuildCommand": "node desktop/stage.cjs"},
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [{"label":"main","title":"Astartes Forge Beta","width":1350,"height":880,"minWidth":900,"minHeight":640,"maximized":true,"dragDropEnabled":false}],
+    "security":{"csp":"default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'none'"}
+  },
+  "bundle":{
+    "active":true,"targets":["nsis"],"icon":["icons/icon.ico"],
+    "fileAssociations":[{"ext":["rosz","ros"],"name":"Army roster","role":"Viewer"}],
+    "windows":{"nsis":{"installMode":"currentUser"}}
+  },
+  "plugins":{"updater":{"pubkey":"","windows":{"installMode":"passive"}}}
+}

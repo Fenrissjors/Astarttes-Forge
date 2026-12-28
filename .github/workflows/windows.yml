@@ -1,0 +1,65 @@
+name: Windows desktop beta
+on:
+  push:
+    branches: [beta]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: desktop-beta
+  cancel-in-progress: false
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: python tests/scripts/check-import.py
+      - run: node tests/scripts/verify-necrons-rules.js
+      - name: Build installer
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          FORGE_UPDATE_PUBKEY: ${{ vars.FORGE_UPDATE_PUBKEY }}
+        run: |
+          $ErrorActionPreference='Stop'
+          if ($env:TAURI_SIGNING_PRIVATE_KEY -and $env:FORGE_UPDATE_PUBKEY) {
+            '{"bundle":{"createUpdaterArtifacts":true}}' | Set-Content src-tauri/sign.json
+            npx --yes @tauri-apps/cli@2 build --config src-tauri/sign.json
+          } else {
+            Write-Warning 'Local test build only. Update signing not configured.'
+            Remove-Item Env:TAURI_SIGNING_PRIVATE_KEY -ErrorAction SilentlyContinue
+            Remove-Item Env:FORGE_UPDATE_PUBKEY -ErrorAction SilentlyContinue
+            npx --yes @tauri-apps/cli@2 build
+          }
+          if ($LASTEXITCODE) {throw 'Build failed'}
+          node desktop/package.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Astartes-Forge-Setup
+          path: release/*
+          if-no-files-found: error
+  publish:
+    needs: windows
+    if: github.ref == 'refs/heads/beta' && vars.FORGE_UPDATE_PUBKEY != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Astartes-Forge-Setup
+          path: release
+      - name: Publish signed update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          test -s release/latest.json
+          gh release view desktop-beta -R "$GITHUB_REPOSITORY" >/dev/null || gh release create desktop-beta -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "Astartes Forge Beta" --notes "Windows x64. Download the newest setup once."
+          gh release upload desktop-beta release/*.exe release/*.sig --clobber -R "$GITHUB_REPOSITORY"
+          gh release upload desktop-beta release/latest.json --clobber -R "$GITHUB_REPOSITORY"

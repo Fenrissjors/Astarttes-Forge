@@ -3620,3 +3620,7 @@ body[data-card-background="white"] .data-card{background:#fff!important}body[dat
 .data-card.adaptive-datasheet-artwork[data-render-mode="print"][data-physical-format="a4Portrait"] .rule-title-group>strong{margin-bottom:1.7px!important;font-size:var(--a4-rule-model-font,8pt)!important;letter-spacing:.08em!important;}
 .data-card.adaptive-datasheet-artwork[data-render-mode="print"][data-physical-format="a4Portrait"] .rule-title-list{gap:var(--a4-rule-gap,1.5px)!important;}
 .data-card.adaptive-datasheet-artwork[data-render-mode="print"][data-physical-format="a4Portrait"] .rule-title-list span{padding:0 3.2px!important;font-size:var(--a4-rule-pill-font,8.6pt)!important;}
+.beta-update{display:flex;align-items:center;gap:10px;margin-left:auto;max-width:330px}
+.beta-update small{color:inherit;line-height:1.3}
+.beta-update button{white-space:nowrap;cursor:pointer}
+@media print{.beta-update{display:none!important}}
