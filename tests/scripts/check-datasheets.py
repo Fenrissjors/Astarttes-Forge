@@ -8,7 +8,7 @@ cases={'Black Templars':2945,'Blood Angels':3245,'Dark Angels':2915,'Imperial Fi
 with tempfile.TemporaryDirectory() as tmp:
     files=[]
     for i,(name,total) in enumerate(cases.items()):
-        f=sorted(Path(sys.argv[1]).glob(f'{name}*{total}pts*.rosz'))[0]
+        f=max(Path(sys.argv[1]).glob(f'{name}*{total}pts*.rosz'),key=lambda path:('(2)' in path.name,'(1)' in path.name,path.stat().st_mtime_ns))
         files.append(str(f.resolve()))
         with zipfile.ZipFile(f) as z:data=z.read(z.namelist()[0])
         root=ET.fromstring(data)

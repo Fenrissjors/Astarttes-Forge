@@ -52,7 +52,12 @@ if(process.argv[4]==='datasheets'){
  assert.equal(parts.length,expected.units-expected.links.length);
  assert.equal((html.match(/class="profile-upgrade"/g)||[]).length,expected.upgrades);
  if(r.points===2915)for(const model of ['Ravenwing Apothecary','Ravenwing Champion','Ravenwing Ancient'])assert(html.includes(model));
- if(r.points===3000)assert(html.includes('Wartrakks · No statline'));
+ if(r.points===3000){
+   const trakks=r.units.find(u=>u.name==='Wartrakks');
+   assert(trakks.modelProfiles.length && trakks.weapons.length===3);
+   assert(!html.includes('Wartrakks · No statline'));
+ }
+ if(process.env.AF_LAYOUT_CASES)fs.writeFileSync(path.join(process.env.AF_LAYOUT_CASES,'roster'+i+'.json'),JSON.stringify(parts));
  assert(!html.includes('**'),'unparsed emphasis');
  console.log('CARDS',parts.length,expected);
 }
@@ -60,7 +65,7 @@ if(r.name==='Orks - stress test' && r.sourcePoints===3000){
  assert.equal(r.units.length,26);
  assert.equal(r.restoredLeaders,2);
  assert.equal(r.restoredSupports,2);
- assert(r.sourceInspection.warnings.some(w=>w.includes('Wartrakks has no statline')));
+ assert.equal(r.sourceInspection.warnings.some(w=>w.includes('Wartrakks has no statline')),!r.units.find(u=>u.name==='Wartrakks').modelProfiles.length);
  assert.equal(vm.runInContext('unattachedSupportEntries()',cx).length,0);
  assert.equal(cx.invalidAttachmentEntries().length,0);
  for(const [role,name,host] of [['supportId','Bigboss','Boyz'],['supportId','Painboss','Squighog Boyz'],['leaderId','Beastboss','Beast Snagga Boyz'],['leaderId','Deffkilla Wartrike','Warbikers']]){

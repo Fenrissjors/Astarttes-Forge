@@ -1,5 +1,9 @@
 [
   {
+    "version": "4.7.0",
+    "notes": "Choose any unit in Print Preview. Clean A4 and A5 sheets balance columns, keep long rules readable and continue on extra cards. A5 sheets include a cutting guide."
+  },
+  {
     "version": "4.6.0",
     "notes": "Datasheets retain model quantities and attached profiles. Enhancements show bearer and cost. Nested ability text is easier to scan. Missing statlines are flagged."
   },

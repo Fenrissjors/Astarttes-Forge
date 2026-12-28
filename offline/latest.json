@@ -1,7 +1,11 @@
 {
   "channel": "offline-beta",
-  "version": "4.6.0",
+  "version": "4.7.0",
   "history": [
+    {
+      "version": "4.7.0",
+      "notes": "Choose any unit in Print Preview. Clean A4 and A5 sheets balance columns, keep long rules readable and continue on extra cards. A5 sheets include a cutting guide."
+    },
     {
       "version": "4.6.0",
       "notes": "Datasheets retain model quantities and attached profiles. Enhancements show bearer and cost. Nested ability text is easier to scan. Missing statlines are flagged."
@@ -39,6 +43,6 @@
       "notes": "New Recruit import fixes and roster point checks."
     }
   ],
-  "size": 225581,
-  "sha256": "726b7f5c85bfb9f78acac94f87054a8c7a86982c175d58086bfb10f908d3ddb2"
+  "size": 231390,
+  "sha256": "ce6f9a4c23f1200e479a5ca12f9410c2ed862ebd15fcc69767781d57b3beb129"
 }

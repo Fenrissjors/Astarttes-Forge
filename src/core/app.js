@@ -421,7 +421,7 @@ function switchView(id) {
   $$('.view').forEach(v => v.classList.toggle('active-view', v.id === id));
   if (id === 'cards') renderCards();
   if (id === 'reference') renderReference();
-  if (id === 'theme') { renderThemeTargets(); syncThemeControls(); renderThemePreview(); }
+  if (id === 'theme') renderThemeTargets();
   if (id === 'print-center') renderPrintCenter();
   if(id==='theme'){ bindCleanPrintControls(); syncCleanPrintControls(); renderThemePreview(); }
 }
@@ -2876,31 +2876,7 @@ function fitPrintPreviewCard(shell,card){
   card.style.transform=`scale(${scale})`;
   if(card.classList.contains('data-card')) scheduleFrameOcclusionMask(card);
 }
-function renderThemePreview() {
-  const preview=document.getElementById('themePreview');
-  if(!preview)return;
-  preview.innerHTML='';
-  const entries=printableEntries();
-  if(!entries.length){
-    preview.innerHTML='<div class="empty">Import a roster to preview the printed datasheet.</div>';
-    return;
-  }
-  const entry=entries[0];
-  const card=printCardElement(entry);
-  if(!card){
-    preview.innerHTML='<div class="empty">Unable to build print preview.</div>';
-    return;
-  }
-  const shell=document.createElement('div');
-  shell.className='true-print-preview-shell';
-  shell.append(card);
-  preview.append(shell);
-  const title=document.getElementById('printPreviewTitle');
-  const badge=document.getElementById('printPreviewBadge');
-  if(title) title.textContent=unitById(entry.unitId)?.name||'Datasheet';
-  if(badge) badge.textContent=cleanPrintSettings().layout==='a4-two-a5'?'A5 landscape · clean datasheet · 2 per A4':'A4 portrait';
-  requestAnimationFrame(()=>fitPrintPreviewCard(shell,card));
-}
+function renderThemePreview(){ forgeRenderGallery(); }
 
 
 function escapeHtml(value='') {
@@ -4166,17 +4142,7 @@ function printDatasheetMarkup(){
     return card?card.outerHTML:'';
   }).join('');
 }
-function datasheetPrintPagesMarkup(){
-  const cards=printableEntries().map(entry=>printCardElement(entry)).filter(Boolean);
-  if(cleanPrintSettings().layout==='a4-two-a5'){
-    const pages=[];
-    for(let i=0;i<cards.length;i+=2){
-      pages.push(`<div class="print-sheet print-sheet-two-a5">${cards.slice(i,i+2).map(c=>c.outerHTML).join('')}</div>`);
-    }
-    return pages.join('');
-  }
-  return cards.map(c=>`<div class="print-sheet print-sheet-a4">${c.outerHTML}</div>`).join('');
-}
+function datasheetPrintPagesMarkup(){ return forgePrintSheets(); }
 function fitMountedPrintRoot(root){
   if(!root) return;
   const body=document.body;
@@ -4193,20 +4159,21 @@ function fitMountedPrintRoot(root){
 function printDatasheetsOnly(){
   if(!state.roster.length){switchView('builder');return;}
   const output=$('#armyPackPrint');
-  output.innerHTML=`<section class="clean-datasheets-print">${datasheetPrintPagesMarkup()}</section>`;
+  try{output.innerHTML=`<section class="clean-datasheets-print">${datasheetPrintPagesMarkup()}</section>`;}
+  catch(error){console.error(error);alert('Print stopped. '+error.message);return}
   document.body.classList.remove('print-rules');
   document.body.classList.add('print-pack','print-datasheets-only');
   fitMountedPrintRoot(output);
   requestAnimationFrame(()=>window.print());
 }
 
-function buildArmyPackMarkup() {
+function buildArmyPackMarkup(includeDatasheets=true) {
   // Refresh source views before cloning their final rendered output.
   renderReference();
   const chapter=factionNameFor(state.importedUnits[0]||{});
   const detachment=detachmentDisplayName();
   const rosterName=state.importedMeta?.name || 'Imported Army';
-  const cardsHtml=datasheetPrintPagesMarkup();
+  const cardsHtml=includeDatasheets?datasheetPrintPagesMarkup():'';
   const armyRulesHtml=($('#armyRules')?.innerHTML||'') + ($('#referenceRules')?.innerHTML||'');
   const coreHtml=$('#coreStratagemList')?.innerHTML||'';
   const detHtml=$('#stratagemList')?.innerHTML||'';
@@ -4235,7 +4202,8 @@ function generateArmyPack() {
   const selected=new Set(selectedPackSections());
   if(!selected.size){ alert('Select at least one section for the army pack.'); return; }
   const output=$('#armyPackPrint');
-  output.innerHTML=buildArmyPackMarkup();
+  try{output.innerHTML=buildArmyPackMarkup(selected.has('datasheets'))}
+  catch(error){console.error(error);alert('Print stopped. '+error.message);return}
   output.querySelectorAll('[data-pack-output]').forEach(section=>section.classList.toggle('pack-hidden',!selected.has(section.dataset.packOutput)));
   document.body.classList.remove('print-rules');
   document.body.classList.add('print-pack');

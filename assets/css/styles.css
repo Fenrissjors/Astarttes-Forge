@@ -3661,3 +3661,70 @@ body[data-card-background="white"] .data-card{background:#fff!important}body[dat
 .data-card .profile-description strong{display:inline!important;font-size:inherit!important;color:inherit!important;text-transform:none!important}
 .data-card .profile-upgrade,.data-card .missing-profile{display:block;font-weight:700;border-left:3px solid var(--card-accent,currentColor);padding:.14em .48em;margin:.22em 0;break-after:avoid}
 @media print{.data-card .profile-description{margin:0 0 .15em}.data-card .profile-description li{margin:0!important}}
+
+/* 4.7 · Physical page geometry is shared by measurement, preview and print. */
+.af-measure{position:fixed;left:-12500px;top:0;width:210mm;opacity:0;pointer-events:none;z-index:-1}
+.af-page,.af-page *{box-sizing:border-box;margin:0;padding:0;min-width:0;letter-spacing:normal;text-shadow:none}
+.af-page{--af-size:10pt;--af-pad:.46em;--af-gap:.65em;--af-primary:#33465b;--af-primary-text:white;--af-accent:#a22d36;--af-paper:white;--af-ink:#161b23;
+ position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:3mm;width:210mm;height:297mm;padding:6mm;background:var(--af-paper);color:var(--af-ink);font:var(--af-size)/1.24 Arial,sans-serif;overflow-wrap:anywhere;print-color-adjust:exact;-webkit-print-color-adjust:exact;break-inside:avoid}
+.af-page.af-half{--af-pad:.32em;--af-gap:.45em;height:148.5mm;padding:4mm 5mm 3mm;gap:1.75mm;line-height:1.16}
+.af-page .af-head{display:flex;align-items:center;gap:3mm;background:var(--af-primary);color:var(--af-primary-text);border-bottom:1.2mm solid var(--af-accent);padding:3mm 4mm}
+.af-half .af-head{padding:1.6mm 3mm;border-bottom-width:.85mm}
+.af-page .af-head img{width:12mm;height:12mm;object-fit:contain;flex:none}
+.af-half .af-head img{width:9mm;height:9mm}
+.af-page .af-name{flex:1}
+.af-page .af-caption,.af-page .af-foot{text-transform:uppercase;letter-spacing:.1em;font-size:8pt;font-weight:bold}
+.af-page .af-title{font-weight:800;line-height:1.08}
+.af-page .af-cost{font-size:1.32em;font-variant-numeric:tabular-nums;white-space:nowrap;flex:none;border-left:1px solid currentColor;padding-left:3mm}
+.af-page .af-columns{display:grid;align-items:start;gap:3mm;min-height:0;grid-template-rows:minmax(0,1fr)}
+.af-page .af-col{display:flex;flex-direction:column;gap:var(--af-gap);align-self:start}
+.af-page .af-panel{flex:none;border:.25mm solid color-mix(in srgb,var(--af-primary) 48%,transparent);background:color-mix(in srgb,var(--af-paper) 86%,white);font:inherit}
+.af-page .af-panel h4,.af-page .af-profile-label{font:700 .97em/1.14 Arial,sans-serif;padding:.28em .55em;background:var(--af-primary);color:var(--af-primary-text)}
+.af-page .af-stats{display:grid;grid-template-columns:repeat(6,1fr);text-align:center}
+.af-page .af-stat{display:flex;flex-direction:column;justify-content:center;position:relative;padding:.26em .08em;border-right:1px solid #80808045}
+.af-page .af-stat b{font-size:1.2em;line-height:1.08}
+.af-page .af-stat>span:last-child{font-size:.85em;font-weight:700}
+.af-page .af-stat .af-inv-save-badge{position:absolute;right:2%;bottom:5%;font:bold .82em Arial;color:var(--af-ink);border:1px solid currentColor;border-radius:20%;padding:0 .09em}
+.af-page .af-save-stat{padding-right:1em}
+.af-page .af-weapon-table{table-layout:fixed;border-collapse:collapse;width:100%;font:inherit;color:inherit}
+.af-page .af-weapon-name-col{width:40%}
+.af-page .af-weapon-table :is(td,th){background:none;color:inherit;vertical-align:middle;text-align:center;padding:.24em .08em;border:0;border-bottom:1px solid #7774;font-size:inherit;line-height:inherit}
+.af-page .af-weapon-table :is(td,th):first-child{text-align:left;padding-left:.45em}
+.af-page .af-weapon-table thead,.af-page .af-weapon-table tbody tr:nth-child(even){background:#687b9014}
+.af-page .af-weapon-keywords{font-size:.94em}
+.af-page .af-weapon-keywords span+span:before,.af-page .af-rule-title-list span+span:before{content:" · ";font-weight:bold}
+.af-page :is(.af-ability-group,.af-rule-title-group,.af-keyword-footer p,.af-prose,.af-missing-profile){padding:var(--af-pad) .55em;font:inherit;color:inherit}
+.af-page .af-ability-list,.af-page .af-profile-description ul{list-style:none;padding:0;margin:0}
+.af-page .af-ability-list>li+li,.af-page .af-rule-title-group+.af-rule-title-group{border-top:1px solid #7775;margin-top:var(--af-pad);padding-top:var(--af-pad)}
+.af-page .af-profile-description li ul{padding-left:1.25em;list-style:circle}
+.af-page .af-profile-description p{font:inherit;color:inherit}
+.af-page .af-ability-list>li>b{display:block;font-size:1.04em}
+.af-page .af-profile-upgrade{display:block;border-left:1mm solid var(--af-accent);padding:.15em .38em;font-weight:bold;background:#8882}
+.af-page .af-foot{display:flex;justify-content:space-between;border-top:.3mm solid var(--af-primary);padding-top:1mm}
+.af-page .af-foot span{letter-spacing:.1em}
+#themePreview.af-gallery{display:grid!important;grid-template-columns:minmax(0,1fr);align-content:start;gap:16px;max-height:78vh;overflow:auto;width:100%;padding:12px}
+.af-gallery .true-print-preview-shell{box-shadow:0 4px 14px #0006}
+.af-gallery .af-page{transform-origin:top left;position:absolute;inset:0 auto auto 0}
+.af-paging{display:flex;gap:8px;align-items:center;margin-top:10px}
+.af-paging output{flex:1;text-align:center;font-variant-numeric:tabular-nums}
+#afLayoutStatus{font-size:.86rem;line-height:1.45;margin-top:12px}
+#afUnitPicker{width:100%;max-width:100%}
+@media print{
+ body.print-pack #armyPackPrint .pack-datasheets>.pack-section-title{display:none!important}
+ body.print-pack #armyPackPrint .print-sheet{margin:0!important;padding:0!important;border:0!important;gap:0!important;break-inside:avoid!important}
+ body.print-pack #armyPackPrint .print-sheet:last-child{break-after:auto!important;page-break-after:auto!important}
+ body.print-pack #armyPackPrint .print-sheet.print-sheet-two-a5{display:grid!important;grid-template-rows:148.5mm 148.5mm!important}
+ body.print-pack #armyPackPrint .print-sheet-two-a5:after{content:'';position:absolute;top:50%;left:0;right:0;border-top:.2mm dashed #8888}
+ body.print-pack #armyPackPrint .print-sheet-two-a5{position:relative}
+ body.print-pack #armyPackPrint .print-sheet>.data-card{break-before:auto!important;page-break-before:auto!important}
+}
+#afLayoutReport{font-size:.87rem;line-height:1.45;margin:.8em 0;max-height:34vh;overflow:auto}
+#afLayoutReport button{display:block;width:100%;margin-top:.45em;padding:.6em .7em;font-size:inherit;text-align:left;white-space:normal}
+.af-page .af-profile-upgrade{border-color:var(--af-primary)}
+.af-page .af-prose{white-space:pre-wrap}
+#themePreview.af-gallery .true-print-preview-shell{overflow:hidden!important}
+.af-page .af-weapon-keywords{font-size:max(9pt,.94em)}
+.af-page.af-half .af-weapon-keywords{font-size:max(8pt,.94em)}
+.af-page .af-stat .af-inv-save-badge{font-size:max(8pt,.82em)}
+.af-page .af-stat>span:last-child{font-size:max(8pt,.85em)}
+.af-page .af-col>section{display:block}

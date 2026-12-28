@@ -114,6 +114,11 @@
       <div class="theme-grid clean-theme-grid">
         <section class="panel clean-theme-controls">
           <h3>Datasheet presentation</h3>
+          <label>Preview unit<select id="afUnitPicker"></select></label>
+          <div class="af-paging"><button type="button" id="afPrevious">Previous</button><output id="afPosition"></output><button type="button" id="afNext">Next</button></div>
+          <p id="afLayoutStatus" role="status"></p>
+          <button type="button" id="afCheckLayout">Check all datasheets</button>
+          <div id="afLayoutReport" role="status"></div>
           <label class="toggle-row"><input type="checkbox" id="printThemeEmblem" checked><span>Chapter emblem</span></label>
           <label class="toggle-row" id="printThemeFrameRow"><input type="checkbox" id="printThemeFrame" checked><span>A4 artwork border</span></label>
           <label>Background<select id="printThemeBackground"><option value="parchment">Parchment</option><option value="white">White</option><option value="chapter">Chapter light</option></select></label>
@@ -162,6 +167,7 @@
   <script src="src/libraries/factions/necrons-rules-library.js"></script>
   <script src="src/libraries/factions/current-rules-library.js"></script>
   <script src="src/libraries/art/a4-frame-engine.js"></script>
+  <script src="src/features/print-layout.js"></script>
   <script src="src/core/app.js"></script>
   <script src="src/features/orks-phase2-runtime.js"></script>
   <script src="src/features/tyranids-phase2-runtime.js"></script>
