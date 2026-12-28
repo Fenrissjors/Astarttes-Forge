@@ -1,0 +1,42 @@
+// Invoked by check-import.py. Adapter for the selectors used by the importer.
+const fs=require('fs'),vm=require('vm'), path=require('path'),assert=require('assert');
+class Element{
+ constructor([localName,attr,txt,kids],parentElement=null){Object.assign(this,{localName,attr,parentElement});this.children=kids.map(k=>new Element(k,this));this.textContent=txt+this.children.map(c=>c.textContent).join('')}
+ contains(n){return n===this||this.children.some(c=>c.contains(n))}
+ getAttribute(n){return this.attr[n]??null}
+ querySelector(s){return this.querySelectorAll(s)[0]||null}
+ querySelectorAll(s){return s.split(',').flatMap(part=>{let [first,...rest]=part.trim().split(/\s*>\s*/);let found=first===':scope'?[this]:this.children.flatMap(c=>[...(first==='*'||c.localName===first?[c]:[]),...c.querySelectorAll(first)]);for(let n of rest)found=found.flatMap(x=>x.children.filter(c=>c.localName===n));return found})}
+}
+const elements={};const cx={localStorage:{getItem(){return null},setItem(){},removeItem(){}},console,Blob,Response,DecompressionStream,TextDecoder,crypto,document:{getElementById(){return null},querySelectorAll(){return []},addEventListener(){},querySelector(id){return elements[id]??={value:id==="#phaseFilter"?"all":""}}},addEventListener(){},DOMParser:class{parseFromString(xml){assert.equal(xml,fs.readFileSync(file+'.xml','utf8'));return new Element(['doc',{},'',[JSON.parse(fs.readFileSync(file+'.json'))]])}}};cx.window=cx;vm.createContext(cx);
+let file;
+let wd='./';
+for(let [,p] of fs.readFileSync(wd+'index.html','utf8').matchAll(/<script src="([^"]+)"/g)){
+ let code=fs.readFileSync(wd+p,'utf8');code=code.replace(/^  init\(\);/m,'');if(p.includes("orks-phase2"))code=code.replace(/  if\(typeof syncCleanPrintControls===.function.\) syncCleanPrintControls\(\);/g,"");vm.runInContext(code,cx,{filename:p});if(p.includes('stratagem-phase-presentation'))break
+}
+(async()=>{for(const [i,f] of JSON.parse(fs.readFileSync(process.argv[2]+'/files.json')).entries()){
+file=process.argv[2]+'/test'+i;let b=fs.readFileSync(f);
+let r=await cx.parseRosterFile({name:f,arrayBuffer:()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)});
+cx.r=r;vm.runInContext('state.importedRules=r.rules;state.importedUnits=r.units;state.importedMeta=r;state.roster=r.entries;renderReference()',cx);
+assert.equal(vm.runInContext('rosterPoints()',cx),r.points);
+assert.equal(r.points,r.sourcePoints,f);
+if(i>=Number(process.argv[3])){
+const modern=i===Number(process.argv[3]);
+assert.equal(r.points,modern?2430:2240);assert.equal(r.restoredLeaders,modern?5:0);
+assert.equal(r.units.length,17);assert.equal(r.detachmentData.selectedEnhancements.length,2);
+assert.equal(r.units.find(u=>u.name==='Redemptor Dreadnought').points,modern?190:205);
+assert.equal(cx.selectedEnhancementsMarkup().split('pack-enhancement-card').length,3);
+assert(cx.selectedEnhancementsMarkup().includes(modern?'20 pts':'25 pts'));
+for(const [j,k] of [[11,0],[12,2],[10,3],[7,4],[6,5]])assert.equal(r.entries[j].leaderId,modern?r.entries[k].id:'');
+assert.equal(cx.invalidAttachmentEntries().length,0);
+if(modern){
+  for(const mode of ['incoming','outgoing','mismatch']){
+    file=process.argv[2]+'/'+mode;
+    const variant=cx.parseRosterXml(fs.readFileSync(file+'.xml','utf8'));
+    assert.equal(variant.restoredLeaders,5);
+    assert.equal(variant.points,2430);
+    assert.equal(variant.importWarnings.length,mode==='mismatch'?1:0);
+  }
+}
+}
+console.log('PASS',f)
+}})()

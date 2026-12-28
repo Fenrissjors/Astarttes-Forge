@@ -1,4 +1,4 @@
-const APP_VERSION = '3.0.55-imperial-fists-frame';
+const APP_VERSION = '4.2.1-new-recruit';
 const RULES_LIBRARY = window.ASTARTES_RULES_LIBRARY || null;
 const EDITION_SCHEMA_LIBRARY = window.ASTARTES_EDITION_SCHEMA_LIBRARY || null;
 const CHAPTER_LIBRARY = window.ASTARTES_CHAPTER_LIBRARY || null;
@@ -2961,7 +2961,9 @@ async function handleNewRecruitImport(event) {
   try {
     const imported = await parseRosterFile(file);
     applyImportedRoster(imported);
-    setImportStatus(`<strong>${imported.units.length} units imported.</strong><br>${escapeHtml(imported.name)} · ${imported.points} pts${(imported.detachments||[imported.detachment]).filter(Boolean).length ? ` · ${escapeHtml((imported.detachments||[imported.detachment]).filter(Boolean).join(' + '))}` : ''}`, 'success');
+    const notes=(imported.importWarnings||[]).map(msg=>'<br>'+escapeHtml(msg)).join('');
+    const links=imported.restoredLeaders ? ' · '+imported.restoredLeaders+' Leaders linked' : '';
+    setImportStatus(`<strong>${imported.units.length} units imported.</strong><br>${escapeHtml(imported.name)} · ${imported.points} pts${(imported.detachments||[imported.detachment]).filter(Boolean).length ? ` · ${escapeHtml((imported.detachments||[imported.detachment]).filter(Boolean).join(' + '))}` : ''}${links}${notes}`, notes?'error':'success');
   } catch (error) {
     console.error(error);
     setImportStatus(`<strong>Import failed.</strong><br>${escapeHtml(error.message || 'Unknown error')}`, 'error');
@@ -3140,6 +3142,8 @@ function buildLosslessRosterSourceGraph(doc) {
     const id=nodeToId.get(node); const parent=nearestParentSelection(node); const top=nearestTopSelection(node);
     const path=selectionPath(node);
     const record={
+      leading:direct(node,'associations','association').filter(a=>a.getAttribute('name')==='Leading').map(a=>a.getAttribute('to')),
+      ledBy:direct(node,'incomingAssociations','incomingAssociation').filter(a=>a.getAttribute('name')==='Leading').map(a=>a.getAttribute('from')),
       id, sourceId:node.getAttribute('id')||'', entryId:node.getAttribute('entryId')||'', entryGroupId:node.getAttribute('entryGroupId')||'',
       name:(node.getAttribute('name')||'').trim(), type:(node.getAttribute('type')||'').toLowerCase(), number:Number(node.getAttribute('number')||1),
       parentId:parent?nodeToId.get(parent):null, topId:top?nodeToId.get(top):id, path, profileIds:[], ruleIds:[], categoryNames:[], costs:[]
@@ -3296,16 +3300,17 @@ function normalizeArmyFromSourceGraph(sourceGraph, sourceName='roster.ros') {
       return {
         name:sel.name,sourceSelectionId:sel.id,sourcePath:[...(sel.path||[])],
         ownerModelSourceSelectionId:modelOwner?.id||root.id,ownerModelName:modelOwner?.name||root.name,
-        points:(costsByOwner.get(sel.id)||[]).filter(c=>/pts|point/i.test(c.name)).reduce((sum,c)=>sum+c.value,0)
+        points:(costsByOwner.get(sel.id)||[]).filter(c=>isArmyPointCost(c.name)).reduce((sum,c)=>sum+c.value,0)
       };
     });
-    const directRootPts=(costsByOwner.get(root.id)||[]).filter(c=>/pts|point/i.test(c.name)).reduce((sum,c)=>sum+c.value,0);
+    const directRootPts=(costsByOwner.get(root.id)||[]).filter(c=>isArmyPointCost(c.name)).reduce((sum,c)=>sum+c.value,0);
     const enhancementPts=ownedSelections.filter(s=>s.id!==root.id).filter(s=>{
       const ownerCosts=costsByOwner.get(s.id)||[];
       return ownerCosts.some(c=>/^enhancements?$/i.test(c.name)) || s.path.some(x=>/enhancement/i.test(x));
-    }).flatMap(s=>(costsByOwner.get(s.id)||[]).filter(c=>/pts|point/i.test(c.name))).reduce((sum,c)=>sum+c.value,0);
-    const fallbackPts=sourceGraph.costs.filter(c=>ownedIds.has(c.ownerSelectionId)&&/pts|point/i.test(c.name)).reduce((sum,c)=>sum+c.value,0);
-    const points=Math.round(directRootPts ? directRootPts+enhancementPts : fallbackPts);
+    }).flatMap(s=>(costsByOwner.get(s.id)||[]).filter(c=>isArmyPointCost(c.name))).reduce((sum,c)=>sum+c.value,0);
+    const fallbackPts=sourceGraph.costs.filter(c=>ownedIds.has(c.ownerSelectionId)&&isArmyPointCost(c.name)).reduce((sum,c)=>sum+c.value,0);
+    // New Recruit prices each selection once, including upgrades with their own cost.
+    const points=Math.round(fallbackPts);
     const modelSelections=ownedSelections.filter(s=>s.type==='model');
     const modelCounts=dedupeBy(modelSelections.map(s=>({sourceSelectionId:s.id,name:s.name,count:Number(s.number||1)})),m=>m.sourceSelectionId);
     const totalModels=modelCounts.reduce((sum,m)=>sum+m.count,0)||Number(root.number||1);
@@ -3318,7 +3323,7 @@ function normalizeArmyFromSourceGraph(sourceGraph, sourceName='roster.ros') {
     const unit={
       id,sourceSelectionId:root.id,sourceEntryId:root.entryId,sourceEntryGroupId:root.entryGroupId,name:root.name||`Imported unit ${index+1}`,
       category:rootCategories.find(c=>!/^(Faction:|Imperium$|Adeptus Astartes$)/i.test(c))||(isLeader?'Character':'Imported unit'),points,
-      pointSource:{directRootPts,enhancementPts,fallbackPts,authority:directRootPts?'root-plus-enhancements':'descendant-fallback'},
+      pointSource:{directRootPts,enhancementPts,fallbackPts,otherUpgradePts:fallbackPts-directRootPts-enhancementPts,authority:'selection-sum'},
       size:modelCounts.length?modelCounts.map(m=>`${m.count} ${m.name}`).join(' · '):`${totalModels} model${totalModels===1?'':'s'}`,
       tags,stats:uniqueModelProfiles[0]?.stats||{M:'—',T:'—',SV:'—',W:'—',LD:'—',OC:'—'},modelProfiles:uniqueModelProfiles,weapons,
       abilities:abilities.map(a=>`${a.name}: ${a.text}`),modelAbilities:[...grouped].map(([model,items])=>({model,abilities:items})),
@@ -3421,6 +3426,41 @@ function buildStructuredArmyModel(sourceGraph, units=[], detachments=[]){
   };
 }
 
+function isArmyPointCost(name) {
+  return /^(pts?|points?)$/i.test(String(name||'').trim());
+}
+
+function restoreLeadingLinks(graph, normalized, warnings) {
+  const bySource=new Map(normalized.units.map((unit,i)=>[unit.sourceSelectionId,{unit,entry:normalized.entries[i]}]));
+  const targets=new Map(), leaders=new Map();
+  function link(from,to) {
+    if(!from || !to) return;
+    if(!targets.has(from)) targets.set(from,new Set());
+    if(!leaders.has(to)) leaders.set(to,new Set());
+    targets.get(from).add(to);
+    leaders.get(to).add(from);
+  }
+  for(const s of graph.selections) {
+    for(const to of s.leading) link(s.id,to);
+    for(const from of s.ledBy) link(from,s.id);
+  }
+  let count=0;
+  for(const [from,hosts] of targets) {
+    const to=hosts.values().next().value;
+    const leader=bySource.get(from), host=bySource.get(to);
+    if(hosts.size!==1 || leaders.get(to).size!==1 || !leader || !host || leader===host ||
+       !leader.unit.leader || host.unit.leader || isCharacterUnit(host.unit) || isSupportUnit(host.unit)) {
+      warnings.push('Could not restore a Leading association. Check attachments.');
+      continue;
+    }
+    // A concrete ID link survives changes to the wording of the Leader ability.
+    if(!canLeaderJoin(leader.unit,host.unit)) leader.unit.canLead.push(host.unit.id);
+    host.entry.leaderId=leader.entry.id;
+    count++;
+  }
+  return count;
+}
+
 function parseRosterXml(xmlText, sourceName='roster.ros') {
   const doc=new DOMParser().parseFromString(xmlText,'application/xml');
   if(doc.querySelector('parsererror')) throw new Error('The roster contains invalid XML.');
@@ -3439,6 +3479,8 @@ function parseRosterXml(xmlText, sourceName='roster.ros') {
     if(u.support) u.canSupport=eligible;
     if((u.leader||u.support) && !u.eligibleBodyguardNames?.length) u.attachmentEligibility='unknown';
   });
+  const importWarnings=[];
+  const restoredLeaders=restoreLeadingLinks(sourceGraph,normalized,importWarnings);
   const detachmentInfos=detectImportedDetachments(doc);
   const detachmentInfo=detachmentInfos[0]||{id:'imported-detachment',name:'Imported Detachment',node:null,dp:0};
   let uniqueRules=dedupeBy(detachmentInfos.flatMap(info=>collectImportedRules(doc,info)),r=>`${r.kind}|${String(r.name).toLowerCase()}|${r.text}`);
@@ -3446,6 +3488,12 @@ function parseRosterXml(xmlText, sourceName='roster.ros') {
   const importGraph={...legacyGraph,sourceGraph,sourceInspection,normalization:{version:'2.7.1-structure-aware',units:normalized.units.map(u=>({id:u.id,sourceSelectionId:u.sourceSelectionId,name:u.name,points:u.points,pointSource:u.pointSource,attachmentEligibility:u.attachmentEligibility,eligibleBodyguardNames:u.eligibleBodyguardNames,weapons:u.weapons.map(w=>({id:w.id,sourceSelectionId:w.sourceSelectionId,sourceProfileId:w.sourceProfileId,name:w.name,type:w.type,count:w.count,keywords:w.keywords,keywordSource:w.keywordSource}))}))}};
   importGraph.detachments=detachmentInfos.map(d=>({id:d.id,name:d.name,dp:d.dp}));
   const points=normalized.units.reduce((sum,u)=>sum+(u.points||0),0);
+  const totalNode=directChildrenByLocalName(roster,'costs').flatMap(c=>directChildrenByLocalName(c,'cost')).find(c=>isArmyPointCost(c.getAttribute('name')));
+  const rosterTotal=totalNode?.getAttribute('value');
+  const sourcePoints=rosterTotal && Number.isFinite(Number(rosterTotal)) ? Number(rosterTotal) : null;
+  if(sourcePoints!==null && sourcePoints!==points) importWarnings.push('Points mismatch. New Recruit '+sourcePoints+' pts, Forge '+points+' pts.');
+  sourceInspection.pointCheck={sourcePoints,calculated:points};
+  sourceInspection.warnings=[...(sourceInspection.warnings||[]),...importWarnings];
   const force=doc.querySelector('force'); const catalogue=force?.getAttribute('catalogueName')||''; const faction=catalogue||'Adeptus Astartes';
   const detected=window.ASTARTES_FACTION_LIBRARY?.detect({catalogue,categories:normalized.units.flatMap(u=>u.tags)});
   const references=RULES_LIBRARY?.armyRulesByFaction?.[detected?.id] || [];
@@ -3473,12 +3521,14 @@ function parseRosterXml(xmlText, sourceName='roster.ros') {
       detachmentRuleSource:exactRules.length?'New Recruit exact selection':(fallbackImportedRules.length?'New Recruit related path':'Rules Library fallback')
     };
     const merged=mergeDetachmentLibrary(raw);
-    if(references.length && merged.faction===detected.name){
+    if(merged.enhancements?.length){
+      merged.selectedEnhancements=[...(merged.selectedEnhancements||[])];
       // Roster points already include these upgrades. Never equip the reference list.
       const selected=sourceGraph.selections.filter(s=>s.costs.some(c=>/^enhancements$/i.test(c.name)&&c.value>0));
       for(const item of selected){
         const ref=merged.enhancements.find(e=>slug(e.name.replace(/ *\(Upgrade\)$/i,''))===slug(item.name));
-        if(!ref || merged.selectedEnhancements.some(e=>slug(e.name)===slug(item.name))) continue;
+        if(!ref) continue;
+        merged.selectedEnhancements=merged.selectedEnhancements.filter(e=>slug(e.name)!==slug(item.name)||e.sourceSelectionId);
         const source=sourceGraph.profiles.find(p=>p.ownerSelectionId===item.id);
         merged.selectedEnhancements.push({...ref,name:item.name,sourceSelectionId:item.id,
           bearer:sourceGraph.selections.find(s=>s.id===item.topId)?.name,
@@ -3491,7 +3541,7 @@ function parseRosterXml(xmlText, sourceName='roster.ros') {
   const detachmentData=detachmentsData[0]||mergeDetachmentLibrary({id:detachmentInfo.id,name:detachmentInfo.name,dp:detachmentInfo.dp,rules:[],enhancements:[],stratagems:[]});
   const structuredArmyModel=buildStructuredArmyModel(sourceGraph,normalized.units,detachmentsData);
   importGraph.structuredArmyModel=structuredArmyModel;
-  return {name,source:sourceName,units:normalized.units,entries:normalized.entries,rules:uniqueRules,points,detachment:detachmentInfo.name,detachments:detachmentInfos.map(d=>d.name),detachmentId:detachmentInfo.id,faction,catalogue,importGraph,sourceInspection,structuredArmyModel,detachmentData,detachmentsData};
+  return {sourcePoints,restoredLeaders,importWarnings,name,source:sourceName,units:normalized.units,entries:normalized.entries,rules:uniqueRules,points,detachment:detachmentInfo.name,detachments:detachmentInfos.map(d=>d.name),detachmentId:detachmentInfo.id,faction,catalogue,importGraph,sourceInspection,structuredArmyModel,detachmentData,detachmentsData};
 }
 function directChildrenByLocalName(node, localName) {
   return [...node.children].filter(child => child.localName === localName);
@@ -3923,9 +3973,14 @@ function packOverviewMarkup() {
 function selectedEnhancementsMarkup() {
   const cards=[];
   state.roster.forEach(entry => {
+    const owner=unitById(entry.unitId);
+    for(const selected of owner?.selectedEnhancements||[]){
+      const details=allDetachments().flatMap(d=>d.selectedEnhancements||[]).find(e=>e.sourceSelectionId===selected.sourceSelectionId);
+      cards.push(`<article class="pack-enhancement-card"><h3>${escapeHtml(selected.name)}</h3><p><strong>${escapeHtml(owner.name)}</strong> · ${selected.points} pts</p>${details?.text?`<p>${escapeHtml(details.text)}</p>`:''}</article>`);
+    }
     if (!entry.enhancementId) return;
     const enhancement=allEnhancements().find(e=>e.id===entry.enhancementId); const unit=unitById(entry.unitId);
-    if(enhancement) cards.push(`<article class="pack-enhancement-card"><h3>${escapeHtml(enhancement.name)}</h3><p><strong>${escapeHtml(unit?.name||'Character')}</strong>${enhancement.points?` · ${enhancement.points} pts`:''}</p>${enhancement.text?`<p>${escapeHtml(cleanImportedText(enhancement.text))}</p>`:''}</article>`);
+    if(enhancement) cards.push(`<article class="pack-enhancement-card"><h3>${escapeHtml(enhancement.name)}</h3><p><strong>${escapeHtml(unit?.name||'Character')}</strong>${enhancement.points?` · ${enhancement.points} pts`:''}</p>${enhancement.text?`<p>${escapeHtml(enhancement.text)}</p>`:''}</article>`);
   });
   return cards.join('') || '<div class="empty">No selected enhancements in this roster.</div>';
 }

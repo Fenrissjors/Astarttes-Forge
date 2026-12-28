@@ -36,7 +36,7 @@
     'veterans-of-the-fang':{name:'Veterans of the Fang',faction:'Space Wolves',dp:1,disposition:'Disruption',enhancements:[E('Eye of the Hunter',20),E('Weaver of Sagas',15)],stratagems:['Blade-keen Senses','Icy Calm','Grizzled Killers']},
     'saga-of-the-beastslayer':{name:'Saga of the Beastslayer',faction:'Space Wolves',dp:2,disposition:'Purge the Foe',enhancements:[E('Elder’s Guidance',20),E('Helm of the Beastslayer',15),E('Hunter’s Guile',20),E('Wolf-touched',15)]},
     'saga-of-the-bold':{name:'Saga of the Bold',faction:'Space Wolves',dp:2,disposition:'Priority Assets',enhancements:[E('Braggart’s Steel',20),E('Hordeslayer',15),E('Skjald',15),E('Thunderwolf’s Fortitude',25)]},
-    'saga-of-the-great-wolf':{name:'Saga of the Great Wolf',faction:'Space Wolves',dp:2,disposition:'Take and Hold',enhancements:[E('Chariots of the Storm',25),E('Grimnar’s Mark',20),E('Howlmaw',15),E('Skjald’s Foretelling',25)]},
+    'saga-of-the-great-wolf':{name:'Saga of the Great Wolf',faction:'Space Wolves',dp:2,disposition:'Take and Hold',enhancements:[E('Chariots of the Storm',25),E('Grimnar’s Mark',20),E('Howlmaw',15),E('Skjald’s Foretelling',20)]},
     'saga-of-the-hunter':{name:'Saga of the Hunter',faction:'Space Wolves',dp:2,disposition:'Disruption',enhancements:[E('Fenrisian Grit',15),E('Feral Rage',10),E('Swift Hunter',20),E('Wolf Master',5)]},
 
 
