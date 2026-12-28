@@ -33,9 +33,18 @@
         continue;
       }
       if(/^(you can attach|if you do|unless otherwise|before the battle)/i.test(line)) break;
-      // Some catalogue records accidentally place two names on one bullet.
-      const parts=line.split(/\s*,\s*(?=[A-Z][A-Z\s'-]+(?:SQUAD|TEAM|GUARD|HEROES|COMPANIONS|VETERANS)\b)/);
-      parts.map(x=>x.trim()).filter(Boolean).forEach(x=>out.push(x));
+      // New Recruit can put several hosts on one line. Keep commas inside
+      // parenthesised qualifiers and do not assume any faction's unit suffixes.
+      let depth=0, start=0;
+      for(let i=0;i<=line.length;i++){
+        if(line[i]==='(') depth++;
+        if(line[i]===')' && depth) depth--;
+        if(i===line.length || (line[i]===',' && !depth)){
+          const name=line.slice(start,i).replace(/^[\s■•▪◼◆●➤►*-]+/,'').trim();
+          if(canonical(name)) out.push(name);
+          start=i+1;
+        }
+      }
     }
     return [...new Map(out.map(name=>[canonical(name),name])).values()];
   }
