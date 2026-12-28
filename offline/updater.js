@@ -20,7 +20,7 @@ async function unpack(data,m){
   const sum=Array.from(bytes,v=>v.toString(16).padStart(2,'0')).join('');
   if(sum!==m.sha256)throw Error('Checksum mismatch');
   const html=await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
-  if(!html.includes('v'+m.version+' Beta - Offline')||!html.includes('</body>'))throw Error('Unexpected package');
+  if(!html.includes('v'+m.version+' Beta - Offline')||!html.includes('\x3c/body>'))throw Error('Unexpected package');
   return html;
 }
 function rotate(old,next){return {active:next,previous:old.active}}
@@ -72,6 +72,25 @@ async function request(path,timeout){
   if(!res.ok)throw Error('Release unavailable');
   return res;
 }
+async function download(meta,report){
+  const res=await request('forge-'+meta.version+'.bin',40000);
+  const total=Number(meta.size||res.headers.get('content-length'))||0;
+  const reader=res.body.getReader(), chunks=[];
+  let size=0;
+  for(;;){
+    const {value,done}=await reader.read();
+    if(done)break;
+    size+=value.byteLength;
+    if(size>16*1024*1024 || (total && size>total)){
+      await reader.cancel();
+      throw Error('Package too large');
+    }
+    chunks.push(value);
+    report(size,total);
+  }
+  if(total && size!==total)throw Error('Incomplete package');
+  return new Blob(chunks).arrayBuffer();
+}
 function controls(){
   const shell=document.createElement('div');
   shell.id='af-updates';
@@ -81,8 +100,27 @@ function controls(){
   dialog.id='af-history';
   dialog.innerHTML='<form method="dialog"><button style="float:right">Close</button></form><h2>Offline Beta</h2><p></p><button id="af-check">Check for Updates</button> <button id="af-install" hidden>Update and restart</button><h3>Release history</h3><section></section><hr><button id="af-back"></button><p>Switching versions reloads the app. Finish any edits first. Your roster and settings stay in this Edge profile.</p>';
   document.body.append(dialog);
+  const stamp=document.createElement('small');
+  const progress=document.createElement('progress');
+  progress.hidden=true;
+  progress.setAttribute('aria-label','Download progress');
+  progress.style.cssText='width:100%;accent-color:#70b07a';
+  dialog.querySelector('p').after(stamp,progress);
+  stamp.style.cssText='display:block;color:#b9c9de;margin-bottom:16px';
+  const style=document.createElement('style');
+  style.textContent='#af-updates small::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;background:var(--indicator,#d9a441)}#af-history section strong{color:#e8cc8b}#af-history section p{margin:4px 0 16px}#af-history{max-height:85vh;overflow:auto}#af-history progress[hidden]{display:none}';
+  document.head.append(style);
+  function checked(success){
+    let last=success?Date.now():0;
+    try{
+      if(success)localStorage.setItem('afLastSuccessfulCheck',String(last));
+      else last=Number(localStorage.getItem('afLastSuccessfulCheck'));
+    }catch{}
+    stamp.textContent='Last successful check: '+(last && Number.isFinite(last)?new Date(last).toLocaleString():'—');
+  }
+  checked(false);
   const button=id=>dialog.querySelector('#af-'+id);
-  const status=(short,long)=>{shell.firstChild.textContent=short;dialog.querySelector('p').textContent='Installed v'+record.active+' · '+long};
+  const status=(short,long)=>{shell.style.setProperty('--indicator',short==='Up to date'?'#65d691':short==='Offline'?'#99a5b6':'#e8bc67');shell.firstChild.textContent=short;dialog.querySelector('p').textContent='Installed v'+record.active+' · '+long};
   function historyList(meta){
     const area=dialog.querySelector('section');
     area.replaceChildren();
@@ -107,12 +145,14 @@ function controls(){
     status('Checking…','Checking GitHub for updates…');
     try{
       const meta=validate(await (await request('latest.json',9000)).json());
+      checked(true);
       historyList(meta);
       candidate=newer(meta.version,record.active)?meta:null;
       install.hidden=!candidate;
       if(candidate)status('v'+meta.version+' available','Update available from GitHub. Download and verify before restart.');
       else status('Up to date','No newer release available.');
     }catch{
+      candidate=null; install.hidden=true;
       status('Offline','Cannot check GitHub right now. You can keep working.');
     }finally{lock(false)}
   }
@@ -125,10 +165,19 @@ function controls(){
     try{
       if(rollback)await switchTo(target);
       else {
-        const data=await (await request('forge-'+target+'.bin',40000)).arrayBuffer();
+        progress.hidden=false;
+        progress.removeAttribute('value');
+        status('Downloading…','Downloading v'+target+'…');
+        const data=await download(candidate,(size,total)=>{
+          const kb=Math.ceil(size/1024)+' KB';
+          if(total){progress.max=total;progress.value=size}
+          status(total?Math.floor(100*size/total)+'%':kb,'Downloading v'+target+' · '+kb+(total?' / '+Math.ceil(total/1024)+' KB':''));
+        });
+        status('Verifying…','Verifying v'+target+' before restart…');
         await switchTo(target,{data,meta:candidate});
       }
     }catch{
+      progress.hidden=true;
       status('Update failed','Could not verify or store this release. Your installed version is unchanged.');
       lock(false);
     }
@@ -139,6 +188,22 @@ function controls(){
   if(db)checkFeed();
   else {lock(false);status('Local mode','Update storage unavailable. Check your Edge profile.')}
 }
+// Replace just the control panel in the existing offline host.
+if(typeof window.forgeControls==='function'){
+  const fallback=window.forgeControls;
+  window.forgeControls=async function(){
+    try{
+      db=await connect();
+      record=await read('state');
+      if(!record || 'v'+record.active+' Beta - Offline'!==document.querySelector('.version-tag').textContent.trim())throw Error('Inactive release');
+      current=await read(record.active);
+      if(!current?.meta)throw Error('Missing metadata');
+    }catch{db?.close();return fallback()}
+    controls();
+  };
+  return;
+}
+// Host only
 async function start(){
   try{
     db=await connect();
