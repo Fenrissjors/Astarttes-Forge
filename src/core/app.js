@@ -1042,7 +1042,7 @@ function modelStatsBlocks(unit, className='', suppressSingleLabel=false) {
   const groups = new Map();
   profiles.forEach(profile => {
     const stats = profile.stats || unit.stats;
-    const key = ['M','T','SV','W','LD','OC','INV','INV_DETAIL'].map(k => String(stats?.[k] ?? '—')).join('|');
+    const key = ['M','T','SV','W','LD','OC','INV','INV_DETAIL','BASE'].map(k => String(stats?.[k] ?? '—')).join('|');
     if (!groups.has(key)) groups.set(key, {stats, models:new Map(), total:0});
     const group=groups.get(key);
     const name = profile.name || unit.name;
@@ -1054,7 +1054,9 @@ function modelStatsBlocks(unit, className='', suppressSingleLabel=false) {
   return [...groups.values()].map(group => {
     const parts=[...group.models].map(([name,count])=>count>1?`${count}× ${name}`:name);
     const label = suppressSingleLabel && groups.size===1 ? '' : (parts.length ? parts.join(' · ') : unit.name);
-    return statsBlock({stats:group.stats}, label, `${className}${!label?' no-profile-label':''}`);
+    const base=group.stats?.BASE;
+    const caption=base && base!=='—'?[label,'Base '+base].filter(Boolean).join(' · '):label;
+    return statsBlock({stats:group.stats}, caption, `${className}${!caption?' no-profile-label':''}`);
   }).join('');
 }
 
@@ -1992,7 +1994,16 @@ function mergeStratagemReferences(imported=[],library=[]) {
   const key=r=>RULES_LIBRARY.normalise(r.name);
   const items=new Map(library.map(r=>[key(r),structuredStratagem({...r,referenceSource:'Rules Library'})]));
   for(const source of imported){
+    if(key(source)==='massive-impact' && items.has('subdermal-cysts'))continue;
     const previous=items.get(key(source));
+    if(previous && (key(source)==='grab-it' || key(source)==='methodical-brutality')){
+      const missingRestriction=key(source)==='grab-it' && !/embark/i.test(source.text||source.effect||'');
+      const oldVehicleBonus=key(source)==='methodical-brutality' && /wound/i.test(source.text||source.effect||'') && !/no bonus|except|excluding|non.vehicle/i.test(source.text||source.effect||'');
+      if(missingRestriction||oldVehicleBonus){
+        items.set(key(source),{...previous,originalText:source.text,referenceSource:'GW December 2026 summary'});
+        continue;
+      }
+    }
     const cp=Number.isFinite(source.cp)?source.cp:previous?.cp;
     const complete=hasStructuredFields(source.text)||source.when&&source.target&&source.effect;
     const fields=complete||!previous?source:previous;
@@ -2004,10 +2015,11 @@ function mergeStratagemReferences(imported=[],library=[]) {
 
 // Keep chapter notes and abilities searchable without promoting them to force rules.
 function scopedRosterRules(factionId,rules){
-  if(factionId!=='adeptus-astartes')return rules;
-  const notes=[...(RULES_LIBRARY.astartesNotes||[]),...Object.values(RULES_LIBRARY.chapterRules||{}).flat()];
+  const notes=[...(RULES_LIBRARY?.factionNotes?.[factionId]||[])];
+  if(factionId==='adeptus-astartes')notes.push(...Object.values(RULES_LIBRARY.chapterRules||{}).flat());
   const excluded=new Set(notes.map(r=>slug(r.name)));
   const eligible=rules.filter(r=>r.kind!=='army'||!excluded.has(slug(r.name)));
+  if(factionId!=='adeptus-astartes')return eligible;
   const direct=eligible.some(r=>r.kind==='army'&&r.sourceKind==='force-rule');
   return eligible.filter(r=>r.kind!=='army'||!direct||r.sourceKind==='force-rule');
 }
@@ -2018,6 +2030,15 @@ function armyReferences(factionId,catalogue,rules){
     return base.filter(ref=>rules.some(r=>r.kind==='army'&&slug(r.name)===slug(ref.name)));
   }
   return base;
+}
+function applyBalanceNotes(rules,factionId){
+  // Keep the original text for inspection and correct only the known old timing.
+  if(factionId!=='necrons')return rules;
+  return rules.map(r=>{
+    if(r.kind!=='army'||slug(r.name)!=='reanimation-protocols'||!/\bend of (?:your|the) (?:\*\*)?command phase/i.test(r.text))return r;
+    const updated=RULES_LIBRARY.armyRulesByFaction.necrons[0];
+    return {...r,originalText:r.text,text:updated.text,referenceSource:'GW December 2026 summary',factionReference:true};
+  });
 }
 function refreshSavedReferences(){
   const m=state.importedMeta;
@@ -2031,7 +2052,21 @@ function refreshSavedReferences(){
     if(match)match.factionReference=true;
     else rules.push({...ref});
   }
-  state.importedRules=rules;
+  state.importedRules=applyBalanceNotes(rules,faction?.id);
+  if(state.sourceInspection){
+    const inspection=state.sourceInspection;
+    if(inspection.libraryVersion!==EDITION_SCHEMA_LIBRARY?.version){
+      const message='Saved with a previous importer. Re-import the roster to read model bases, points limit and force disposition.';
+      inspection.warnings=[...new Set([...(inspection.warnings||[]),message])];
+    }
+    applyRosterChecks(inspection,list,m.points);
+  }
+}
+function applyRosterChecks(inspection,dets,points){
+  const previous=new Set(inspection.balanceWarnings||[]);
+  const checks=RULES_LIBRARY?.checkRoster?.(dets,points,inspection.meta)||[];
+  inspection.balanceWarnings=checks;
+  inspection.warnings=[...new Set([...(inspection.warnings||[]).filter(w=>!previous.has(w)),...checks])];
 }
 function importedCP(name,text,node){
   const characteristic=node && [...node.querySelectorAll('characteristic')].find(x=>/^(CP|CP cost|command points?|cost)$/i.test(x.getAttribute('name')||''));
@@ -2860,8 +2895,8 @@ function renderSourceEditionInspector(){
   if(!x){host.innerHTML='<p class="muted">Import a New Recruit roster to inspect its source schema.</p>';return;}
   const meta=x.meta||{}, edition=x.edition||{};
   const dets=allDetachments();
-  const fallbackCount=dets.filter(d=>String(d.detachmentRuleSource||'').includes('Rules Library') || String(d.referenceSource||'').startsWith('Rules Library')).length;
-  const directCount=Math.max(0,dets.length-fallbackCount);
+  const directCount=dets.filter(d=>/^New Recruit/.test(d.detachmentRuleSource||'')).length;
+  const fallbackCount=dets.filter(d=>/^Rules Library/.test(d.detachmentRuleSource||'')).length;
   const profileTypes=Object.entries(x.profileTypes||{}).sort((a,b)=>b[1]-a[1]);
   const charNames=Object.entries(x.characteristicNames||{}).sort((a,b)=>b[1]-a[1]);
   const chapter=detectChapterName([meta.catalogueName,state.importedMeta?.faction,...allUnits().flatMap(u=>u.tags||[])])||'Generic / unresolved';
@@ -2884,6 +2919,7 @@ function renderSourceEditionInspector(){
       <article><strong>${directCount}/${dets.length||0}</strong><span>Detachment rules from ROSZ</span></article>
       <article><strong>${relationshipCount}</strong><span>Preserved ownership links</span></article>
     </div>
+    <p>${escapeHtml([meta.forceName,meta.forceDisposition,meta.pointsLimit?meta.pointsLimit+' pts ('+meta.limitSource+')':'','Library '+RULES_LIBRARY.manifest.version].filter(Boolean).join(' · '))}</p>
     <div class="source-flow"><span>ROSZ</span><b>→</b><span>${escapeHtml(edition.schemaId||'unknown')} schema</span><b>→</b><span>${allUnits().length} structured units</span><b>→</b><span>${fallbackCount} library fallback${fallbackCount===1?'':'s'}</span><b>→</b><span>Print renderer</span></div>
     ${scopeRows.length?`<div class="module-coverage">${scopeRows.map(x=>`<div class="verification-mini ok"><b>${escapeHtml(x.name)}</b><small>New Recruit scope: ${escapeHtml(x.scope.moduleName)}</small></div>`).join('')}</div>`:''}
     ${(x.warnings||[]).length?`<div class="source-warning-list">${x.warnings.map(w=>`<p>⚠ ${escapeHtml(w)}</p>`).join('')}</div>`:'<p class="quality-ok">No edition/schema migration warnings detected.</p>'}
@@ -3162,6 +3198,7 @@ function nearestRosterSelection(node) {
   return null;
 }
 function isCoreStratagemName(name='') {
+  if(coreStratagems.some(card=>slug(card.name)===slug(name)))return true;
   return /^(Command Re-?roll|Counter-?offensive|Epic Challenge|Fire Overwatch|Go to Ground|Grenade|Heroic Intervention|Insane Bravery|Rapid Ingress|Smokescreen|Tank Shock)$/i.test(String(name).trim());
 }
 function pathLooksDetachmentRelated(path=[], detachmentName='') {
@@ -3425,7 +3462,7 @@ function graphProfileLooksLikeWeapon(profile){
 }
 function statsFromGraphProfile(profile){
   const get=(...patterns)=>profile.characteristics.find(c=>patterns.some(p=>p.test(c.name||'')))?.value||'—';
-  return {M:get(/^M$/i,/Move/i),T:get(/^T$/i,/Toughness/i),SV:get(/^Sv$/i,/^Save$/i),W:get(/^W$/i,/Wounds/i),LD:get(/^Ld$/i,/Leadership/i),OC:get(/^OC$/i,/Objective/i),INV:get(/^InSv$/i,/Invulnerable/i)};
+  return {M:get(/^M$/i,/Move/i),T:get(/^T$/i,/Toughness/i),SV:get(/^Sv$/i,/^Save$/i),W:get(/^W$/i,/Wounds/i),LD:get(/^Ld$/i,/Leadership/i),OC:get(/^OC$/i,/Objective/i),INV:get(/^InSv$/i,/Invulnerable/i),BASE:get(/^Base$/i)};
 }
 function weaponFromGraphProfile(profile,owner,localRules,modelOwner,index){
   const get=(...patterns)=>profile.characteristics.find(c=>patterns.some(p=>p.test(c.name||'')))?.value||'—';
@@ -3605,13 +3642,13 @@ function parseRosterXml(xmlText, sourceName='roster.ros') {
     };
     const merged=mergeDetachmentLibrary(raw);
     if(merged.legacy)sourceInspection.warnings.push(info.name+' uses an archived reference. Check the original roster rules.');
-    if(merged.enhancements?.length||detachmentInfos.length===1){
+    if(merged.enhancements?.length||merged.bindings?.length||detachmentInfos.length===1){
       merged.selectedEnhancements=[...(merged.selectedEnhancements||[])];
       // Roster points already include these upgrades. Never equip the reference list.
       const selected=sourceGraph.selections.filter(s=>s.costs.some(c=>/^enhancements$/i.test(c.name)&&c.value>0));
       for(const item of selected){
         const matchUpgrade=name=>RULES_LIBRARY.normalise(name.replace(/\s*\(?upgrade\)?$/i,''));
-        const ref=merged.enhancements.find(e=>matchUpgrade(e.name)===matchUpgrade(item.name));
+        const ref=[...(merged.enhancements||[]),...(merged.bindings||[])].find(e=>matchUpgrade(e.name)===matchUpgrade(item.name));
         if(!ref && detachmentInfos.length>1)continue;
         merged.selectedEnhancements=merged.selectedEnhancements.filter(e=>slug(e.name)!==slug(item.name)||e.sourceSelectionId);
         const source=sourceGraph.profiles.find(p=>p.ownerSelectionId===item.id);
@@ -3624,6 +3661,8 @@ function parseRosterXml(xmlText, sourceName='roster.ros') {
     return {...merged,dp:info.dp||merged.dp||0,detachmentRuleSource:raw.detachmentRuleSource};
   });
   const detachmentData=detachmentsData[0]||mergeDetachmentLibrary({id:detachmentInfo.id,name:detachmentInfo.name,dp:detachmentInfo.dp,rules:[],enhancements:[],stratagems:[]});
+  uniqueRules=applyBalanceNotes(uniqueRules,detected?.id);
+  applyRosterChecks(sourceInspection,detachmentsData,points);
   const structuredArmyModel=buildStructuredArmyModel(sourceGraph,normalized.units,detachmentsData);
   importGraph.structuredArmyModel=structuredArmyModel;
   return {sourcePoints,restoredLeaders,importWarnings,name,source:sourceName,units:normalized.units,entries:normalized.entries,rules:uniqueRules,points,detachment:detachmentInfo.name,detachments:detachmentInfos.map(d=>d.name),detachmentId:detachmentInfo.id,faction,catalogue,importGraph,sourceInspection,structuredArmyModel,detachmentData,detachmentsData};

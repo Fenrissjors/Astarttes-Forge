@@ -4,7 +4,9 @@ const path=require('path');
 const root=path.resolve(__dirname,'../..');
 const app=fs.readFileSync(path.join(root,'src/core/app.js'),'utf8');
 function ok(cond,msg){ if(!cond){console.error('FAIL:',msg);process.exitCode=1;} else console.log('PASS:',msg); }
-ok(app.includes("const APP_VERSION = '3.0.55-imperial-fists-frame'"),'v3.0.55 app version');
+const manifest=require('../../offline/latest.json');
+const bundle=require('node:zlib').gunzipSync(fs.readFileSync(path.join(root,'offline','forge-'+manifest.version+'.bin'))).toString();
+ok(bundle.includes("const APP_VERSION = '"+manifest.version+"-offline'"),'offline app version matches update manifest');
 ok(app.includes('function makeRuntimeId('),'compatible runtime ID generator exists');
 ok(!app.includes('crypto.randomUUID()'),'no direct crypto.randomUUID dependency remains');
 ok(app.includes('function storageJson('),'safe JSON storage loader exists');

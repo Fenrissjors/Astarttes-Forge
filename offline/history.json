@@ -1,5 +1,9 @@
 [
   {
+    "version": "4.5.0",
+    "notes": "December balance notes for four factions, corrected Reanimation Protocols and Grab It!, model bases, exported points limits and checks for older rosters. Re-import for new profile fields."
+  },
+  {
     "version": "4.4.1",
     "notes": "Space Marine army rules follow the roster. Chapter notes and abilities stay in the library. Combat Doctrines retains headings, nested choices and keywords."
   },

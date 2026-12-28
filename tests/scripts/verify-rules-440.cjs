@@ -38,3 +38,14 @@ for(let f of ['Adeptus Astartes','Orks','Tyranids','Necrons']){
  for(let x of pick.options){pick.value=x.value;pick.onchange();assert(output.innerHTML.includes(' DP'));count++}
 }
 assert.equal(count,72);search.value='Singularity Matrix';search.oninput();assert(output.innerHTML.includes('45 pts'));console.log('PASS browse 72 + search');
+
+assert.equal(library.armyRulesByFaction.orks.length,1);
+assert.equal(library.armyRulesByFaction.tyranids.length,2);
+assert.equal(library.checkRoster([{name:'Darkflight Pursuit'},{name:'Ironstorm Spearhead'}],2001,{pointsLimit:2000}).length,2);
+assert.equal(library.checkRoster([{name:'Darkflight Pursuit'}],2000,{pointsLimit:2000}).length,0);
+assert.match(library.lookupDetachment('Wreckas').stratagems.find(x=>x.name==='Grab It!').effect,/embarkation/);
+assert.equal(library.lookupDetachment('Crusher Stampede').stratagems.find(x=>x.name==='Subdermal Cysts').cp,2);
+assert.match(library.lookupDetachment("Medusa's Wrath").stratagems.find(x=>x.name==='Methodical Brutality').effect,/Vehicles/);
+search.value='Stealth';search.oninput();assert.match(output.innerHTML,/does not remove cover/);
+console.log('PASS December balance checks');
+for(const name of ['Darkflight Pursuit','Ironstorm Spearhead'])assert(library.lookupDetachment(name).tags.includes('Ironstorm'));

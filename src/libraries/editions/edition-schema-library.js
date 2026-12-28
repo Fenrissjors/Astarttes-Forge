@@ -1,12 +1,12 @@
 (function(global){
-  const VERSION='1.1.0-orks-dread-mob';
+  const VERSION='1.2.0-new-recruit';
   const normalise=v=>String(v||'').replace(/[‐‑‒–—−]/g,'-').replace(/\s+/g,' ').trim();
   const uniq=items=>[...new Set((items||[]).filter(Boolean))];
   const schemas={
     '11th':{
       id:'11th',label:'Warhammer 40,000 11th Edition',
       gameSystemPatterns:[/Warhammer\s*40,?000\s*11th\s*Edition/i],
-      unitCharacteristics:['M','T','Sv','W','Ld','OC','InSv'],
+      unitCharacteristics:['M','T','Sv','W','Ld','OC','InSv','Base'],
       weaponCharacteristics:['Range','A','BS','WS','S','AP','D','Keywords','Abilities','Special','Description','Capacity','Button Effect'],
       knownProfileTypes:['Unit','Model','Abilities','Ranged Weapons','Melee Weapons','Detachment Rule','Stratagem','Enhancement','Transport','Try Dat Button!'],
       notes:'Current Astartes Forge reference schema. Includes Orks Dread Mob Try Dat Button! table profiles.'
@@ -14,7 +14,16 @@
   };
   function rosterMetadata(doc){
     const roster=doc?.querySelector?.('roster'); const force=doc?.querySelector?.('force');
+    const groups=[...(force?.querySelectorAll(':scope > selections > selection')||[])];
+    const children=name=>[...(groups.find(x=>x.getAttribute('name')===name)?.querySelectorAll('selection')||[])];
+    const battle=children('Battle Size');
+    const battleSize=battle[0]?.getAttribute('name')||'';
+    const override=Number(battle.find(x=>/^points limit$/i.test(x.getAttribute('name')||''))?.getAttribute('number'));
+    const limit=Number(battleSize.match(/(\d+)\s*points? limit/i)?.[1])||null;
     return {
+      forceName:force?.getAttribute('name')||'',battleSize,
+      forceDisposition:children('Force Disposition')[0]?.getAttribute('name')||'',
+      pointsLimit:override>0?override:limit,limitSource:override>0?'Override':limit?'Battle size':'',
       rosterName:roster?.getAttribute('name')||'',
       generatedBy:roster?.getAttribute('generatedBy')||'',
       battleScribeVersion:roster?.getAttribute('battleScribeVersion')||'',
@@ -54,6 +63,8 @@
     const factionCategories=categories.filter(x=>/^Faction:/i.test(x)||/^(Imperium|Adeptus Astartes|Space Wolves|Blood Angels|Dark Angels|Deathwatch|Black Templars|Orks)$/i.test(x));
     const roles=categories.filter(x=>/^(Character|Leader|Support|Infantry|Vehicle|Monster|Mounted|Battleline|Epic Hero|Psyker|Fly|Walker|Aircraft|Transport|Dedicated Transport)$/i.test(x));
     const warnings=[];
+    if(meta.gameSystemId==='sys-352e-adc2-7639-d610' && Number(meta.gameSystemRevision)>0 && Number(meta.gameSystemRevision)<32)
+      warnings.push('Older than the tested New Recruit revision 32. Re-export to check current points, profiles and attachments.');
     if(!edition.compatible) warnings.push('Edition/schema is not recognised by the installed Edition Schema Library.');
     if(unknownCharacteristics.length) warnings.push(`${unknownCharacteristics.length} characteristic name(s) are not mapped by the current edition schema.`);
     if(unknownProfileTypes.length) warnings.push(`${unknownProfileTypes.length} profile type(s) are not mapped by the current edition schema.`);

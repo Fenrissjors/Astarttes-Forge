@@ -19,8 +19,38 @@ let r=await cx.parseRosterFile({name:f,arrayBuffer:()=>b.buffer.slice(b.byteOffs
 cx.r=r;vm.runInContext('state.importedRules=r.rules;state.importedUnits=r.units;state.importedMeta=r;state.roster=r.entries;renderReference()',cx);
 assert.equal(vm.runInContext('rosterPoints()',cx),r.points);
 assert.equal(r.points,r.sourcePoints,f);
-if(i>=Number(process.argv[3])){
+if(f.includes('af-synthetic-')){
+ const faction=r.catalogue.split(' - ').pop().toLowerCase();
+ const library=cx.ASTARTES_RULES_LIBRARY;
+ const ref=library.lookupDetachment(r.detachment);
+ assert.equal(ref.faction.toLowerCase(),faction);
+ assert.equal(r.detachmentData.stratagems.length,ref.stratagems.length);
+ assert.equal(r.rules.filter(x=>x.kind==='army').length,library.armyRulesByFaction[faction].length);
+ for(const note of library.factionNotes[faction])assert(!elements['#armyRules'].innerHTML.includes(note.name));
+ for(const item of ref.stratagems)assert(elements['#stratagemList'].innerHTML.includes(cx.escapeHtml(item.name)),item.name);
+ if(r.detachment==='Crusher Stampede'){
+   const merged=cx.mergeStratagemReferences([{name:'Massive Impact'}],ref.stratagems);
+   assert(!merged.some(x=>x.name==='Massive Impact'));
+ }
+ if(r.detachment==='Wreckas'){
+   const merged=cx.mergeStratagemReferences([{name:'Grab It!',text:'Move'}],ref.stratagems);
+   assert(merged.find(x=>x.name==='Grab It!').effect.includes('embarkation'));
+ }
+}else if(i>=Number(process.argv[3])){
 const modern=i===Number(process.argv[3]);
+const info=r.sourceInspection;
+assert.equal(info.meta.pointsLimit,3000);
+assert.equal(info.meta.forceDisposition,'Take and Hold');
+assert.equal(info.meta.forceName,modern?'Matched Play':'Army Roster');
+assert(!info.unknownCharacteristics.includes('Base'));
+assert.equal(info.warnings.some(w=>w.includes('Older than')), !modern);
+assert.equal(r.units.some(u=>cx.modelStatsBlocks(u).includes('Base 40mm')),modern);
+assert(cx.isCoreStratagemName('Explosives')&&cx.isCoreStratagemName('Crushing Impact'));
+assert.equal(cx.scopedRosterRules('necrons',[{kind:'army',name:'Strategic Commander'}]).length,0);
+const previous='At the end of your Command phase';
+const revised=cx.applyBalanceNotes([{kind:'army',name:'Reanimation Protocols',text:previous}],'necrons')[0];
+assert.equal(revised.originalText,previous);assert(revised.text.includes('before end-of-phase scoring'));
+console.log('Inspector',info.meta.gameSystemRevision,info.warnings);
 assert.equal(r.points,modern?2430:2240);assert.equal(r.restoredLeaders,modern?5:0);
 assert.equal(r.units.length,17);assert.equal(r.detachmentData.selectedEnhancements.length,2);
 assert.equal(r.units.find(u=>u.name==='Redemptor Dreadnought').points,modern?190:205);

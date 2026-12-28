@@ -9,11 +9,11 @@
   dialog.id='af-catalogue';
   dialog.setAttribute('aria-labelledby','af-library-title');
   dialog.innerHTML=`<header><form method="dialog"><button>Close</button></form>
-    <p>ASTARTES FORGE &nbsp; / &nbsp; 4.4.0 &nbsp; / &nbsp; MATCHED PLAY</p>
+    <p>ASTARTES FORGE &nbsp; / &nbsp; ${library.manifest.version} &nbsp; / &nbsp; MATCHED PLAY</p>
     <h2 id="af-library-title">Rules Library</h2>
     <div><select aria-label="Faction"></select><select aria-label="Detachment"></select>
     <input type="search" placeholder="Search this faction" aria-label="Search faction rules"></div>
-    <small>Quick references · 28 Dec 2026 · Check full restrictions in the faction pack. Roster values take priority in Army Forge.</small></header>
+    <small>Quick references · 28 Dec 2026 · Check full restrictions in the faction pack. Points come from your roster. December balance notes are selective.</small></header>
     <section aria-live="polite"></section>`;
   document.body.append(dialog);
   const [faction,pick]=dialog.querySelectorAll('select');
@@ -27,17 +27,20 @@
       const lines=items.filter(x=>all||matches([x.name,x.text,x.phase,x.target,x.effect].join(' '))).map(x=>{
         const cost=Number.isFinite(x.cp)?x.cp+' CP':Number.isFinite(x.points)?x.points+' pts':'';
         const text=x.kind==='stratagem'?[x.when,x.target,x.effect].filter(Boolean).join(' · '):x.text;
-        const body=x.name==='Combat Doctrines' && typeof formatArmyRuleText==='function'
+        const body=x.kind==='army' && typeof formatArmyRuleText==='function'
           ?formatArmyRuleText(text):'<p>'+esc(text)+'</p>';
         return '<article><b>' +esc(x.name)+'</b><strong>'+esc(cost)+'</strong>'+body+'</article>';
       });
       return lines.length?'<h4>'+esc(title)+'</h4>'+lines.join(''):'';
     }
     let html=group('Army Rules',library.armyRulesByFaction[keys[faction.value]]);
+    const key=keys[faction.value];
+    html+=group('Abilities & keyword notes',library.factionNotes[key]);
     if(faction.value==='Adeptus Astartes'){
-      html+=group('Abilities & keyword notes',library.astartesNotes);
       for(const [key,items] of Object.entries(library.chapterRules)) html+=group('Chapter notes · '+key.replaceAll('-',' '),items);
     }
+    const news=group('Core rules',library.coreUpdates)+group(faction.value,library.balanceNotes[key]);
+    if(news)html+='<details '+(query?'open':'')+'><summary>December 2026 · Balance updates</summary>'+news+'</details>';
     for(const d of cards.filter(x=>x.faction===faction.value && (query||x.id===pick.value))){
       const all=matches(d.name);
       const body=group('Detachment',d.rules,all)+group('Enhancements',d.enhancements,all)+group('Bindings',d.bindings,all)+group('Stratagems',d.stratagems,all);

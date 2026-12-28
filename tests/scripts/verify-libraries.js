@@ -2,6 +2,8 @@
  * Run from repository root: node tests/scripts/verify-libraries.js
  */
 global.window=global;
+global.addEventListener=()=>{};
+console.log('Archived reference and keyword regression checks');
 require('../../src/libraries/keywords/keyword-library.js');
 require('../../src/libraries/chapters/chapter-library.js');
 require('../../src/libraries/reference/official-reference-library.js');

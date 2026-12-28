@@ -10,7 +10,9 @@ for(const [,file] of fs.readFileSync('index.html','utf8').matchAll(/<script src=
 const library=context.ASTARTES_RULES_LIBRARY;
 const necrons=context.ASTARTES_NECRONS_RULES_LIBRARY;
 assert.equal(necrons.list().length,12);
-assert.equal(library.armyRulesByFaction.necrons.length,2);
+assert.equal(library.armyRulesByFaction.necrons.length,1);
+assert.equal(library.factionNotes.necrons[0].name,'Strategic Commander');
+assert.match(library.armyRulesByFaction.necrons[0].text,/before end-of-phase scoring/);
 const groups=[
   [3,['Awakened Dynasty','Starshatter Arsenal']],
   [2,['Annihilation Legion','Canoptek Court','Obeisance Phalanx','Hypercrypt Legion',

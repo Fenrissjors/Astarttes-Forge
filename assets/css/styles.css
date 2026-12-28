@@ -3648,3 +3648,6 @@ body[data-card-background="white"] .data-card{background:#fff!important}body[dat
 .army-rule-list li>ul>li+li{margin-top:.18em}
 .army-rule-list li strong,.army-rule-list .army-keyword{font-weight:750;color:inherit}
 #reference .army-rule-list .army-keyword{color:#164c69}
+#af-catalogue .army-rule-list strong{float:none;color:inherit}
+#af-catalogue details{margin:16px 0;border-block:1px solid #ffffff30;padding:12px 0}
+#af-catalogue summary{cursor:pointer;color:#f3d9a7;font-weight:700}

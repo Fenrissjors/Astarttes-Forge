@@ -15,6 +15,22 @@ assert count and len(sys.argv) in (1,3)
 files.extend(map(Path,sys.argv[1:]))
 with tempfile.TemporaryDirectory() as tmp:
     folder=Path(tmp)
+    # Minimal synthetic XML checks the mapping, not list legality or live faction data.
+    catalogue=Path('src/libraries/factions/current-rules-library.js').read_text()
+    for line in catalogue.splitlines():
+        if not line.startswith(('["Orks",','["Tyranids",')): continue
+        faction,name,dp,*_=json.loads(line.rstrip(','))
+        root=ET.fromstring('''<roster name="Fixture" gameSystemName="Warhammer 40,000 11th Edition">
+          <costs><cost name="pts" value="100"/></costs><forces><force name="Matched Play"><selections>
+          <selection id="config" name="Detachment" type="upgrade"><selections><selection id="det" type="upgrade" /></selections></selection>
+          <selection id="test" name="Test model" number="1" type="model"><costs><cost name="pts" value="100"/></costs>
+          <profiles><profile name="Test model" typeName="Unit"><characteristics><characteristic name="M">6"</characteristic></characteristics></profile></profiles>
+          </selection></selections></force></forces></roster>''')
+        root.find('.//force').set('catalogueName','Xenos - '+faction)
+        root.find('.//selection[@id="det"]').set('name',name)
+        temp=folder/('af-synthetic-'+str(len(files))+'.rosz')
+        with zipfile.ZipFile(temp,'w',zipfile.ZIP_DEFLATED) as z:z.writestr('fixture.ros',ET.tostring(root))
+        files.append(temp)
     for i,p in enumerate(files):
         with zipfile.ZipFile(p) as z:
             data=z.read(z.namelist()[0])

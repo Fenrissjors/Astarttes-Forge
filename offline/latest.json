@@ -1,7 +1,11 @@
 {
   "channel": "offline-beta",
-  "version": "4.4.1",
+  "version": "4.5.0",
   "history": [
+    {
+      "version": "4.5.0",
+      "notes": "December balance notes for four factions, corrected Reanimation Protocols and Grab It!, model bases, exported points limits and checks for older rosters. Re-import for new profile fields."
+    },
     {
       "version": "4.4.1",
       "notes": "Space Marine army rules follow the roster. Chapter notes and abilities stay in the library. Combat Doctrines retains headings, nested choices and keywords."
@@ -27,6 +31,6 @@
       "notes": "New Recruit import fixes and roster point checks."
     }
   ],
-  "size": 221672,
-  "sha256": "04f5cda60d6c942026161cc06b8a5503eeb73960528ebb538d6622203f28d461"
+  "size": 224289,
+  "sha256": "34a0b76c8cbe56b96545f3adedf6c3301943fa0285331ffa9b1901c8eb241ace"
 }
