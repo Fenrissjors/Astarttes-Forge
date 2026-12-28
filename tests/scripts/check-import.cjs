@@ -28,7 +28,19 @@ assert.equal(cx.selectedEnhancementsMarkup().split('pack-enhancement-card').leng
 assert(cx.selectedEnhancementsMarkup().includes(modern?'20 pts':'25 pts'));
 for(const [j,k] of [[11,0],[12,2],[10,3],[7,4],[6,5]])assert.equal(r.entries[j].leaderId,modern?r.entries[k].id:'');
 assert.equal(cx.invalidAttachmentEntries().length,0);
+const army=elements['#armyRules'].innerHTML;
+assert(army.includes(modern?'Combat Doctrines':'Oath of Moment'),army.slice(0,180));
+assert(!/Transhuman Strategist|Librarius|Space Marine Chapters|Curse of the Wulfen/.test(army));
 if(modern){
+  assert.equal((army.match(/<article/g)||[]).length,1);
+  assert.equal((army.match(/<ul>/g)||[]).length,3);
+  assert.equal((army.match(/<li>/g)||[]).length,10);
+  assert(army.includes('<strong>Limits:</strong>')&&army.includes('<strong>Tactical Doctrine:</strong>'));
+  assert(army.includes('[ASSAULT]')&&!army.includes('<li>- '));
+  assert(!cx.formatArmyRuleText('- **Test:** <svg>').includes('<svg>'));
+  vm.runInContext("state.importedRules=[...r.rules,{kind:'army',name:'Transhuman Strategist',text:'extra',factionReference:true,referenceSource:'New Recruit'}];refreshSavedReferences();renderReference()",cx);
+  assert.equal(elements['#armyRules'].innerHTML,army);
+
   for(const mode of ['incoming','outgoing','mismatch']){
     file=process.argv[2]+'/'+mode;
     const variant=cx.parseRosterXml(fs.readFileSync(file+'.xml','utf8'));

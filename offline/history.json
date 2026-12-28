@@ -1,5 +1,9 @@
 [
   {
+    "version": "4.4.1",
+    "notes": "Space Marine army rules follow the roster. Chapter notes and abilities stay in the library. Combat Doctrines retains headings, nested choices and keywords."
+  },
+  {
     "version": "4.4.0",
     "notes": "Browse four factions, 72 matched-play detachments and 296 stratagems. Check roster points against the reference cards. Older detachments are marked Legacy."
   },

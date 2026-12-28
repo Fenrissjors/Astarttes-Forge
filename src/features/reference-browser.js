@@ -27,13 +27,16 @@
       const lines=items.filter(x=>all||matches([x.name,x.text,x.phase,x.target,x.effect].join(' '))).map(x=>{
         const cost=Number.isFinite(x.cp)?x.cp+' CP':Number.isFinite(x.points)?x.points+' pts':'';
         const text=x.kind==='stratagem'?[x.when,x.target,x.effect].filter(Boolean).join(' · '):x.text;
-        return '<article><b>'+esc(x.name)+'</b><strong>'+esc(cost)+'</strong><p>'+esc(text)+'</p></article>';
+        const body=x.name==='Combat Doctrines' && typeof formatArmyRuleText==='function'
+          ?formatArmyRuleText(text):'<p>'+esc(text)+'</p>';
+        return '<article><b>' +esc(x.name)+'</b><strong>'+esc(cost)+'</strong>'+body+'</article>';
       });
       return lines.length?'<h4>'+esc(title)+'</h4>'+lines.join(''):'';
     }
     let html=group('Army Rules',library.armyRulesByFaction[keys[faction.value]]);
     if(faction.value==='Adeptus Astartes'){
-      for(const [key,items] of Object.entries(library.chapterRules)) html+=group(key.replaceAll('-',' '),items);
+      html+=group('Abilities & keyword notes',library.astartesNotes);
+      for(const [key,items] of Object.entries(library.chapterRules)) html+=group('Chapter notes · '+key.replaceAll('-',' '),items);
     }
     for(const d of cards.filter(x=>x.faction===faction.value && (query||x.id===pick.value))){
       const all=matches(d.name);

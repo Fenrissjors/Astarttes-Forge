@@ -7,11 +7,12 @@ const base=global.ASTARTES_RULES_LIBRARY, norm=base.normalise;
 const copy=x=>JSON.parse(JSON.stringify(x));
 const cp='If your Warlord has this ability, gain 1 CP when each battle round begins.';
 const psychic='Each round the combined levels of powers a Psyker unit uses cannot exceed its psychic level.';
+const astartesNotes=[
+ ['Transhuman Strategist',cp],['Librarius',psychic],
+ ['Space Marine Chapters','A second faction keyword identifies the chapter. Use one chapter per army unless an explicit exception applies.']];
 const army={
  'adeptus-astartes':[
- ['Combat Doctrines','At the start of your Command phase choose a doctrine until your next Command phase. Normally each is usable once per battle and only one applies per unit. Assault allows advance and charge. Devastator grants Assault to ranged attacks. Tactical permits shooting and charging after falling back.'],
- ['Transhuman Strategist',cp],['Librarius',psychic],
- ['Space Marine Chapters','A second faction keyword identifies the chapter. Use one chapter per army unless an explicit exception applies.']],
+ ['Combat Doctrines',"- **Limits:** unless another rule says otherwise:\n  - Only 1 use of each Combat Doctrine per battle\n  - Only 1 Combat Doctrine active per unit; whichever any rule activates later displaces the earlier one\n- **Timing:** start of your Command phase\n- **Select:** 1× Combat Doctrine from the list below\n- **Result:** (optional) the pick applies to friendly ADEPTUS ASTARTES units that possess this ability\n  - **Assault Doctrine:** after an Advance move, the unit stays eligible to declare a charge\n  - **Devastator Doctrine:** ranged attacks of the unit gain [ASSAULT]\n  - **Tactical Doctrine:** after a Fall-back move, the unit stays eligible to declare a charge, and eligible to shoot\n- **Duration:** until your next Command Phase begins"]],
  orks:[['Waaagh!','Reroll advances. Riled-up units have a 5+ invulnerable save, Assault on ranged attacks and can charge after advancing. Once per battle at the start of a Command phase, War Cry riles up eligible Orks through the end of the next turn.'],['Da Boss',cp],['Unstable Energies',psychic]],
  tyranids:[['Synapse','Within 6" of a friendly Synapse model roll 3D6 for Battle-shock and add 1 to melee Strength.'],['Shadow in the Warp','Once per battle in either Command phase, with an eligible unit on the battlefield, force all enemy units on the battlefield to test Battle-shock. Enemies within 6" of Synapse subtract 1.'],['Strategic Commander',cp]],
  necrons:[['Reanimation Protocols','At the end of your Command phase each eligible unit on the battlefield heals D3 wounds. Restore wounded models before returning destroyed models.'],['Strategic Commander',cp]]
@@ -118,6 +119,6 @@ const lookupDetachment=value=>{
  const old=base.lookupDetachment(value);
  return old?{...old,legacy:true,status:'legacy'}:null;
 };
-const manifest={...base.manifest,version:'4.4.0',updated:'2026-12-28',totalDetachments:entries.length,readyDetachments:entries.length,cataloguedDetachments:0,orksDetachments:15,tyranidsDetachments:10,necronsDetachments:12,spaceMarinesDetachments:35};
-global.ASTARTES_RULES_LIBRARY=Object.freeze({...base,manifest,detachments,verificationExpectations,armyRulesByFaction:convert(army),chapterRules:convert(chapters),lookupDetachment,listDetachments:()=>copy(Object.values(detachments))});
+const manifest={...base.manifest,version:'4.4.1',updated:'2026-12-28',totalDetachments:entries.length,readyDetachments:entries.length,cataloguedDetachments:0,orksDetachments:15,tyranidsDetachments:10,necronsDetachments:12,spaceMarinesDetachments:35};
+global.ASTARTES_RULES_LIBRARY=Object.freeze({...base,manifest,detachments,verificationExpectations,armyRulesByFaction:convert(army),chapterRules:convert(chapters),astartesNotes:astartesNotes.map(([name,text])=>({name,text,kind:'reference'})),lookupDetachment,listDetachments:()=>copy(Object.values(detachments))});
 })(window);

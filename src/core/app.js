@@ -2002,13 +2002,22 @@ function mergeStratagemReferences(imported=[],library=[]) {
   return [...items.values()];
 }
 
+// Keep chapter notes and abilities searchable without promoting them to force rules.
+function scopedRosterRules(factionId,rules){
+  if(factionId!=='adeptus-astartes')return rules;
+  const notes=[...(RULES_LIBRARY.astartesNotes||[]),...Object.values(RULES_LIBRARY.chapterRules||{}).flat()];
+  const excluded=new Set(notes.map(r=>slug(r.name)));
+  const eligible=rules.filter(r=>r.kind!=='army'||!excluded.has(slug(r.name)));
+  const direct=eligible.some(r=>r.kind==='army'&&r.sourceKind==='force-rule');
+  return eligible.filter(r=>r.kind!=='army'||!direct||r.sourceKind==='force-rule');
+}
 function armyReferences(factionId,catalogue,rules){
   const base=RULES_LIBRARY?.armyRulesByFaction?.[factionId]||[];
   if(factionId!=='adeptus-astartes')return base;
-  if(rules.some(r=>r.kind==='army' && /^(oath of moment|templar vows)$/i.test(r.name)) &&
-    !rules.some(r=>r.kind==='army' && /^combat doctrines$/i.test(r.name)))return [];
-  const chapter=slug(detectChapterName([catalogue]));
-  return [...base,...(RULES_LIBRARY.chapterRules[chapter]||[])];
+  if(rules.some(r=>r.kind==='army' && (r.sourceKind==='force-rule'||/^(oath of moment|templar vows)$/i.test(r.name)))){
+    return base.filter(ref=>rules.some(r=>r.kind==='army'&&slug(r.name)===slug(ref.name)));
+  }
+  return base;
 }
 function refreshSavedReferences(){
   const m=state.importedMeta;
@@ -2016,7 +2025,7 @@ function refreshSavedReferences(){
   const list=allDetachments().map(d=>mergeDetachmentLibrary(d));
   if(list.length){m.detachmentsData=list;m.detachmentData=list[0]}
   const faction=window.ASTARTES_FACTION_LIBRARY?.detect({catalogue:m.catalogue,faction:m.faction,categories:state.importedUnits.flatMap(u=>u.tags||[])});
-  const rules=state.importedRules.filter(r=>r.referenceSource!=='Rules Library'||r.kind!=='army');
+  const rules=scopedRosterRules(faction?.id,state.importedRules.filter(r=>r.referenceSource!=='Rules Library'||r.kind!=='army'));
   for(const ref of armyReferences(faction?.id,m.catalogue||'',rules)){
     const match=rules.find(r=>r.kind==='army'&&slug(r.name)===slug(ref.name));
     if(match)match.factionReference=true;
@@ -2123,14 +2132,39 @@ function bulletParagraphs(text='') {
   const parts=clean.split(/\n\n+|\n(?=[—-]\s*)/).map(x=>x.replace(/^[—-]\s*/, '').trim()).filter(Boolean);
   return `<ul class="rule-bullets">${parts.map(p=>`<li>${escapeHtml(p)}</li>`).join('')}</ul>`;
 }
+function formatArmyRuleText(text=''){
+  // Read indentation before any whitespace or Markdown cleanup.
+  const inline=value=>escapeHtml(value.replace(/\^\^/g,''))
+    .replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>')
+    .replace(/\[([A-Z][A-Z0-9 +'-]*)\]/g,'<span class="army-keyword">[$1]</span>');
+  const blocks=[];
+  let stack=[];
+  for(const line of String(text||'').replace(/\t/g,'    ').split(/\r?\n/)){
+    if(!line.trim())continue;
+    const match=line.match(/^(\s*)(?:[-*•●▪◦■—])\s+(.+)$/);
+    if(!match){
+      blocks.push({paragraph:inline(line.trim())});
+      stack=[];
+      continue;
+    }
+    const indent=match[1].length;
+    while(stack.length && stack.at(-1).indent>=indent)stack.pop();
+    const item={indent,body:inline(match[2]),children:[]};
+    if(stack.length)stack.at(-1).children.push(item);
+    else{
+      if(!blocks.at(-1)?.items)blocks.push({items:[]});
+      blocks.at(-1).items.push(item);
+    }
+    stack.push(item);
+  }
+  const list=items=>'<ul>'+items.map(x=>'<li>'+x.body+(x.children.length?list(x.children):'')+'</li>').join('')+'</ul>';
+  return '<div class="official-rule-text army-rule-list">'+blocks.map(b=>b.items?list(b.items):'<p>'+b.paragraph+'</p>').join('')+'</div>';
+}
 function formatOfficialRuleText(text='', bulletMode=false) {
+  if(bulletMode)return formatArmyRuleText(text);
   const clean=cleanCodexText(text);
   if (!clean) return '';
   const parts=splitStructuredRuleText(clean);
-  if(bulletMode){
-    const values=parts.length ? parts.map(p=>p.value).filter(Boolean) : [clean];
-    return `<div class="official-rule-text army-rule-list"><ul class="rule-bullets">${values.map(v=>`<li>${escapeHtml(v)}</li>`).join('')}</ul></div>`;
-  }
   if(parts.length && parts.some(p=>['WHEN','TARGET','EFFECT','RESTRICTION','DURATION'].includes(p.label))){
     return `<div class="official-rule-text">${parts.map(p=>`<div class="official-rule-row"><strong>${escapeHtml(p.label)}</strong><p>${escapeHtml(p.value)}</p></div>`).join('')}</div>`;
   }
@@ -3533,6 +3567,7 @@ function parseRosterXml(xmlText, sourceName='roster.ros') {
   sourceInspection.warnings=[...(sourceInspection.warnings||[]),...importWarnings];
   const force=doc.querySelector('force'); const catalogue=force?.getAttribute('catalogueName')||''; const faction=catalogue||'Adeptus Astartes';
   const detected=window.ASTARTES_FACTION_LIBRARY?.detect({catalogue,categories:normalized.units.flatMap(u=>u.tags)});
+  uniqueRules=scopedRosterRules(detected?.id,uniqueRules);
   const references=armyReferences(detected?.id,catalogue,uniqueRules);
   for(const reference of references){
     const sameName=r=>slug(r.name)===slug(reference.name);

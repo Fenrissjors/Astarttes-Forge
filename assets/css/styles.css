@@ -3640,3 +3640,11 @@ body[data-card-background="white"] .data-card{background:#fff!important}body[dat
 #af-catalogue h3,#af-catalogue h4{margin-top:22px}
 #af-catalogue small{color:#becbd9}
 @media print{#af-catalogue,#browseLibrary{display:none!important}}
+
+.army-rule-list ul{margin:0;padding:11px 15px 13px 31px;list-style:disc}
+.army-rule-list li{line-height:1.45;break-inside:avoid}
+.army-rule-list li+li{margin-top:.38em}
+.army-rule-list li>ul{list-style:circle;padding:.25em 0 0 1.4em}
+.army-rule-list li>ul>li+li{margin-top:.18em}
+.army-rule-list li strong,.army-rule-list .army-keyword{font-weight:750;color:inherit}
+#reference .army-rule-list .army-keyword{color:#164c69}
