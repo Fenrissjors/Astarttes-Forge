@@ -41,7 +41,7 @@
 
   stratagemPhaseMatches=function(rule,selectedPhase='all'){
     if(selectedPhase==='all') return true;
-    return formalPhaseCategory(rule?.phase||'')===selectedPhase;
+    return String(rule?.phase||'').split(/\s+or\s+/i).some(part=>formalPhaseCategory(part)===selectedPhase);
   };
 
   stratagemCard=function(s){
@@ -50,7 +50,8 @@
     const phaseClass=stratagemPhaseClass(rule.phase||'Detachment');
     const fields=stratagemFields(rule);
     const rows=[['WHEN',fields.when],['TARGET',fields.target],['EFFECT',fields.effect],['RESTRICTION',fields.restriction]].filter(([,value])=>value);
-    const turnLabel=/opponent|enemy/i.test(rule.phase||fields.when||'')?'THEIR TURN':/fight|charge|shoot|move|command/i.test(rule.phase||fields.when||'')?'YOUR TURN':'ANY TURN';
+    const eitherTurn=/^(?:the )?(?:fight|command) phase|\bor (?:the )?fight phase/i.test(rule.phase||'');
+    const turnLabel=eitherTurn?'ANY TURN':/opponent|enemy/i.test(rule.phase||fields.when||'')?'THEIR TURN':/fight|charge|shoot|move|command/i.test(rule.phase||fields.when||'')?'YOUR TURN':'ANY TURN';
     return `<article class="stratagem official-stratagem warhammer-stratagem ${phaseClass}">
       <div class="stratagem-spine"><span class="phase-mark" title="${escapeHtml(cleanCodexText(rule.phase||'Detachment'))}">${phaseIconMarkup(phaseClass)}</span><span class="cp-diamond"><b>${cp}</b><small>CP</small></span><span class="turn-tag">${turnLabel}</span></div>
       <div class="stratagem-content"><header><div class="stratagem-heading"><h3>${escapeHtml(cleanCodexText(rule.name))}</h3><span class="stratagem-type">${escapeHtml(cleanCodexText(rule.phase||'Detachment Stratagem'))}</span></div></header>
