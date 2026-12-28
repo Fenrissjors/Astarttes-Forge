@@ -1,5 +1,9 @@
 [
   {
+    "version": "4.4.0",
+    "notes": "Browse four factions, 72 matched-play detachments and 296 stratagems. Check roster points against the reference cards. Older detachments are marked Legacy."
+  },
+  {
     "version": "4.3.2",
     "notes": "Green status light, last successful check in local time and live download progress. Updates are verified before restart. Roll back offline from this panel."
   },

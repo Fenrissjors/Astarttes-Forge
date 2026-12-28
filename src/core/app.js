@@ -192,21 +192,25 @@ function mergeDetachmentLibrary(detachmentData={}) {
   const key=slug(detachmentData.name||detachmentData.id||'');
   const libraryEntry=RULES_LIBRARY?.lookupDetachment?.(detachmentData.name||detachmentData.id||'');
   if(!libraryEntry) return {...detachmentData,id:key||detachmentData.id,referenceSource:'New Recruit import',libraryStatus:'unavailable',libraryVersion:''};
-  const importedRules=Array.isArray(detachmentData.rules)?detachmentData.rules:[];
-  const importedStrats=Array.isArray(detachmentData.stratagems)?detachmentData.stratagems:[];
-  const importedEnh=Array.isArray(detachmentData.enhancements)?detachmentData.enhancements:[];
+  const saved=!!detachmentData.libraryVersion;
+  const importedRules=(detachmentData.rules||[]).filter(rule=>rule.text?.trim() &&
+    (!saved || rule.sourcePath || rule.sourceId || /^New Recruit/.test(detachmentData.detachmentRuleSource||'')));
+  const importedStrats=(detachmentData.stratagems||[]).filter(rule=>!saved||rule.sourcePath||rule.referenceSource==='New Recruit');
+  const importedEnh=detachmentData.selectedEnhancements??(saved?[]:detachmentData.enhancements||[]);
   const libraryRuleNames=new Set((libraryEntry.rules||[]).map(r=>normaliseRuleName(r.name||'').toLowerCase()));
   const validImportedStrats=importedStrats.filter(r=>!libraryRuleNames.has(normaliseRuleName(r.name||'').toLowerCase()));
   const mergedStrats=mergeStratagemReferences(validImportedStrats,libraryEntry.stratagems||[]);
   return {
-    ...libraryEntry,...detachmentData,id:key||detachmentData.id,
+    ...detachmentData,...libraryEntry,id:key||detachmentData.id,
+    dp:detachmentData.dp||libraryEntry.dp||0,
+    detachmentRuleSource:importedRules.length?(detachmentData.detachmentRuleSource||'New Recruit'):'Rules Library fallback',
     // Exact selected New Recruit rule hierarchy wins. Static library content is
     // used only if the export does not contain a detachment rule.
     rules: importedRules.length ? importedRules : (libraryEntry.rules||[]),
     stratagems: mergedStrats,
     // Preserve full reference metadata separately from selected roster upgrades.
     enhancements: (libraryEntry.enhancements||[]).length ? (libraryEntry.enhancements||[]) : importedEnh,
-    selectedEnhancements: detachmentData.selectedEnhancements ?? importedEnh,
+    selectedEnhancements: importedEnh,
     referenceSource:`Rules Library ${RULES_LIBRARY.manifest.version}`,
     libraryStatus:libraryEntry.status,
     libraryVersion:RULES_LIBRARY.manifest.version
@@ -1984,16 +1988,48 @@ function structuredStratagem(rule={}) {
     fields.restriction && `RESTRICTION: ${fields.restriction}`
   ].filter(Boolean).join('\n')};
 }
-function mergeStratagemReferences(imported=[], library=[]) {
-  const byName=new Map();
-  library.forEach(rule => byName.set(normaliseRuleName(rule.name).toLowerCase(), structuredStratagem(rule)));
-  imported.forEach(rule => {
-    const key=normaliseRuleName(rule.name).toLowerCase();
-    // Exact structured New Recruit data is authoritative; otherwise retain the
-    // complete library reference instead of replacing it with partial prose.
-    if (!byName.has(key) || hasStructuredFields(rule.text)) byName.set(key, structuredStratagem(rule));
-  });
-  return [...byName.values()];
+function mergeStratagemReferences(imported=[],library=[]) {
+  const key=r=>RULES_LIBRARY.normalise(r.name);
+  const items=new Map(library.map(r=>[key(r),structuredStratagem({...r,referenceSource:'Rules Library'})]));
+  for(const source of imported){
+    const previous=items.get(key(source));
+    const cp=Number.isFinite(source.cp)?source.cp:previous?.cp;
+    const complete=hasStructuredFields(source.text)||source.when&&source.target&&source.effect;
+    const fields=complete||!previous?source:previous;
+    items.set(key(source),structuredStratagem({...fields,cp,sourcePath:source.sourcePath,
+      referenceSource:complete||!previous?'New Recruit':'Rules Library',sourceId:source.sourceId}));
+  }
+  return [...items.values()];
+}
+
+function armyReferences(factionId,catalogue,rules){
+  const base=RULES_LIBRARY?.armyRulesByFaction?.[factionId]||[];
+  if(factionId!=='adeptus-astartes')return base;
+  if(rules.some(r=>r.kind==='army' && /^(oath of moment|templar vows)$/i.test(r.name)) &&
+    !rules.some(r=>r.kind==='army' && /^combat doctrines$/i.test(r.name)))return [];
+  const chapter=slug(detectChapterName([catalogue]));
+  return [...base,...(RULES_LIBRARY.chapterRules[chapter]||[])];
+}
+function refreshSavedReferences(){
+  const m=state.importedMeta;
+  if(!m||!state.importedUnits.length)return;
+  const list=allDetachments().map(d=>mergeDetachmentLibrary(d));
+  if(list.length){m.detachmentsData=list;m.detachmentData=list[0]}
+  const faction=window.ASTARTES_FACTION_LIBRARY?.detect({catalogue:m.catalogue,faction:m.faction,categories:state.importedUnits.flatMap(u=>u.tags||[])});
+  const rules=state.importedRules.filter(r=>r.referenceSource!=='Rules Library'||r.kind!=='army');
+  for(const ref of armyReferences(faction?.id,m.catalogue||'',rules)){
+    const match=rules.find(r=>r.kind==='army'&&slug(r.name)===slug(ref.name));
+    if(match)match.factionReference=true;
+    else rules.push({...ref});
+  }
+  state.importedRules=rules;
+}
+function importedCP(name,text,node){
+  const characteristic=node && [...node.querySelectorAll('characteristic')].find(x=>/^(CP|CP cost|command points?|cost)$/i.test(x.getAttribute('name')||''));
+  const raw=characteristic?.textContent?.trim().match(/^(\d+)(?:\s*CP)?$/i)?.[1] ??
+    name.match(/(?:^|\s|\()(\d+)\s*CP\b/i)?.[1] ??
+    text.match(/^(?:CP|CP cost|command points?)\s*:\s*(\d+)/im)?.[1];
+  return raw==null?undefined:Number(raw);
 }
 function looksLikeRuleHeading(line='') {
   const value=String(line||'').trim();
@@ -2119,7 +2155,7 @@ function stratagemPhaseClass(phase='') {
 }
 function stratagemCard(s) {
   const rule=structuredStratagem(s);
-  const cp = Number.isFinite(rule.cp) ? rule.cp : 1;
+  const cp = Number.isFinite(rule.cp) ? rule.cp : '—';
   const phaseClass=stratagemPhaseClass(rule.phase || 'Detachment');
   const fields=stratagemFields(rule);
   const rows=[['WHEN',fields.when],['TARGET',fields.target],['EFFECT',fields.effect],['RESTRICTION',fields.restriction]].filter(([,value])=>value);
@@ -2180,14 +2216,15 @@ function renderReference() {
   $('#coreStratagemList').innerHTML = core.map(stratagemCard).join('') || '<div class="empty">No Core Stratagems match the current filters.</div>';
   $('#referenceRules').innerHTML = detachments.map(det=>{
     const matching=(det.rules||[]).filter(r=>ruleMatchesSearch(r,search));
-    const catalogue=det.sourceType==='reference-summary' ? [...(det.enhancements||[]),...(det.bindings||[])] : [];
+    const catalogue=dedupeBy([...(det.enhancements||[]),...(det.bindings||[]),...(det.selectedEnhancements||[])],e=>slug(e.name.replace(/\s*\(?upgrade\)?$/i,'')));
     const referenceCards=catalogue.filter(e=>ruleMatchesSearch(e,search)).map(e=>{
-      const selected=(det.selectedEnhancements||[]).find(x=>slug(x.name)===slug(e.name));
+      const selected=(det.selectedEnhancements||[]).find(x=>slug(x.name)===slug(e.name)||!!x.id&&x.id===e.id);
       const label=e.kind==='binding'?'Required binding':'Enhancement';
-      const bearer=selected?.bearer?' · '+selected.bearer:'';
-      return ruleCard({name:label+' · '+e.name+' · '+(selected?.points??e.points)+' pts'+bearer,text:selected?.text||e.text},'enhancement-rule');
+      const bearer=selected?' · ROSZ'+(selected.bearer?' · '+selected.bearer:''):'';
+      const difference=selected?.points!=null&&e.points!=null&&selected.points!==e.points?' · Library '+e.points+' pts':'';
+      return ruleCard({name:label+' · '+e.name+' · '+(selected?.points??e.points)+' pts'+bearer+difference,text:selected?.text||e.text},'enhancement-rule');
     }).join('');
-    const unique=det.sourceType==='reference-summary' && det.tags?.length ? ' · Unique '+det.tags.join(', ') : '';
+    const unique=(det.legacy?' · Legacy':'')+(/^New Recruit/.test(det.detachmentRuleSource||'')?' · ROSZ':' · Reference')+(det.tags?.length?' · Unique '+det.tags.join(', '):'');
     return `<section class="detachment-reference-group"><div class="detachment-group-heading"><h3>${escapeHtml(det.name)}</h3><span>${Number(det.dp||0)} DP · ${escapeHtml(det.disposition||'')}${escapeHtml(unique)}</span></div>${matching.map(r=>ruleCard(r,'detachment-rule')).join('')||(referenceCards?'':'<div class="empty">No matching Detachment Rule.</div>')}${referenceCards}</section>`;
   }).join('') || '<div class="empty">No detachments found.</div>';
   $('#stratagemList').innerHTML = detachments.map(det=>{
@@ -3033,7 +3070,7 @@ function renderDataQualityDashboard(){
     ['Unit keywords',String(keywords.knownUnit.length)],
     ['Explained abilities',String(keywords.explained.length)],
     ['Parser overrides',String(units.known)],
-    ['Official metadata',`${RULES_LIBRARY?.officialSync?.matched||0} checked`],
+    ['Current detachments',String(RULES_LIBRARY.manifest.totalDetachments)],
     ['Unknown weapon keywords',String(keywords.unknown.length)]
   ];
   host.innerHTML=`<div class="quality-grid">${cards.map(([label,value])=>`<article class="quality-card"><strong>${escapeHtml(value)}</strong><span>${escapeHtml(label)}</span></article>`).join('')}</div><div class="module-coverage">${moduleCoverage.map(x=>`<div class="verification-mini ${x.ready===x.total?'ok':'fail'}"><b>${escapeHtml(x.name)}</b><small>${x.ready}/${x.total} Rules Library entries ready</small></div>`).join('')}</div>${keywords.unknown.length?`<details class="quality-unknown"><summary>Unknown keyword candidates</summary><ul>${keywords.unknown.slice(0,50).map(x=>`<li>${escapeHtml(x)}</li>`).join('')}</ul></details>`:'<p class="quality-ok">All imported weapon keywords are classified.</p>'}${units.unknown.length?`<details class="quality-unknown"><summary>Units using lossless ROSZ data without parser overrides (${units.unknown.length})</summary><p>These are not errors. Unit Library entries are exception/override records only; ordinary units stay source-of-truth from New Recruit.</p><p>${escapeHtml(units.unknown.join(', '))}</p></details>`:''}`;
@@ -3496,11 +3533,15 @@ function parseRosterXml(xmlText, sourceName='roster.ros') {
   sourceInspection.warnings=[...(sourceInspection.warnings||[]),...importWarnings];
   const force=doc.querySelector('force'); const catalogue=force?.getAttribute('catalogueName')||''; const faction=catalogue||'Adeptus Astartes';
   const detected=window.ASTARTES_FACTION_LIBRARY?.detect({catalogue,categories:normalized.units.flatMap(u=>u.tags)});
-  const references=RULES_LIBRARY?.armyRulesByFaction?.[detected?.id] || [];
+  const references=armyReferences(detected?.id,catalogue,uniqueRules);
   for(const reference of references){
     const sameName=r=>slug(r.name)===slug(reference.name);
     const imported=uniqueRules.find(r=>r.kind==='army' && sameName(r));
-    if(imported){ imported.factionReference=true; continue; }
+    if(imported){
+      imported.factionReference=true; imported.referenceSource='New Recruit';
+      uniqueRules=uniqueRules.filter(r=>r===imported||r.kind!=='army'||!sameName(r));
+      continue;
+    }
     const source=sourceGraph.rules.find(r=>sameName(r) && r.text);
     uniqueRules.push({...reference,factionReference:true,text:source?.text||reference.text,
       sourceId:source?.sourceId||'',referenceSource:source?'New Recruit':'Rules Library'});
@@ -3509,7 +3550,14 @@ function parseRosterXml(xmlText, sourceName='roster.ros') {
     const exactRules=exactDetachmentRulesFromSelection(info);
     const sourceSelection=sourceGraphSelectionForXmlNode(sourceGraph,info.node);
     const sourceTree=sourceSelection?buildStructuredSelectionTree(sourceGraph,sourceSelection.id):null;
-    const importedForThis=uniqueRules.filter(r=>Array.isArray(r.sourcePath)&&r.sourcePath.includes(info.name));
+    const importedForThis=uniqueRules.filter(r=>{
+      const path=r.sourcePath||[];
+      if(path.includes(info.name))return true;
+      if(r.kind!=='stratagem'||detachmentInfos.some(other=>path.includes(other.name)))return false;
+      if(detachmentInfos.length===1)return true;
+      const owners=detachmentInfos.filter(other=>RULES_LIBRARY.lookupDetachment(other.name)?.stratagems.some(card=>RULES_LIBRARY.normalise(card.name)===RULES_LIBRARY.normalise(r.name)));
+      return owners.length===1&&owners[0]===info;
+    });
     const fallbackImportedRules=importedForThis.filter(r=>r.kind==='detachment');
     const raw={
       id:info.id,name:info.name,dp:info.dp,sourceSelectionId:sourceSelection?.id||'',sourceTree,
@@ -3521,19 +3569,21 @@ function parseRosterXml(xmlText, sourceName='roster.ros') {
       detachmentRuleSource:exactRules.length?'New Recruit exact selection':(fallbackImportedRules.length?'New Recruit related path':'Rules Library fallback')
     };
     const merged=mergeDetachmentLibrary(raw);
-    if(merged.enhancements?.length){
+    if(merged.legacy)sourceInspection.warnings.push(info.name+' uses an archived reference. Check the original roster rules.');
+    if(merged.enhancements?.length||detachmentInfos.length===1){
       merged.selectedEnhancements=[...(merged.selectedEnhancements||[])];
       // Roster points already include these upgrades. Never equip the reference list.
       const selected=sourceGraph.selections.filter(s=>s.costs.some(c=>/^enhancements$/i.test(c.name)&&c.value>0));
       for(const item of selected){
-        const ref=merged.enhancements.find(e=>slug(e.name.replace(/ *\(Upgrade\)$/i,''))===slug(item.name));
-        if(!ref) continue;
+        const matchUpgrade=name=>RULES_LIBRARY.normalise(name.replace(/\s*\(?upgrade\)?$/i,''));
+        const ref=merged.enhancements.find(e=>matchUpgrade(e.name)===matchUpgrade(item.name));
+        if(!ref && detachmentInfos.length>1)continue;
         merged.selectedEnhancements=merged.selectedEnhancements.filter(e=>slug(e.name)!==slug(item.name)||e.sourceSelectionId);
         const source=sourceGraph.profiles.find(p=>p.ownerSelectionId===item.id);
         merged.selectedEnhancements.push({...ref,name:item.name,sourceSelectionId:item.id,
           bearer:sourceGraph.selections.find(s=>s.id===item.topId)?.name,
-          text:source?.characteristics.map(c=>c.value).join(' ')||ref.text,
-          points:item.costs.find(c=>c.name==='pts')?.value??ref.points});
+          text:source?.characteristics.map(c=>c.value).join(' ')||ref?.text||'',
+          points:item.costs.find(c=>c.name==='pts')?.value??ref?.points??0});
       }
     }
     return {...merged,dp:info.dp||merged.dp||0,detachmentRuleSource:raw.detachmentRuleSource};
@@ -3804,8 +3854,8 @@ function collectImportedRules(doc, detachmentInfo) {
     // are accepted when their path is detachment-related, or when they are a real
     // Stratagem profile outside a roster unit.
     if((/stratagem/i.test(type) && (!topIsUnit || detachmentRelated)) || (structuredStratagem && detachmentRelated)){
-      const cp=Number((`${name} ${text}`.match(/([123])\s*CP/i)||[])[1]||1);
-      add('stratagem',name.replace(/\s+[123]\s*CP.*$/i,'').trim(),text,{cp,phase:extractRuleTiming(text),sourcePath:path});
+      const cp=importedCP(name,text,p);
+      add('stratagem',name.replace(/\s+\(?\d+\s*CP\)?.*$/i,'').trim(),text,{cp,phase:extractRuleTiming(text),sourcePath:path});
     } else if(/enhancement/i.test(type) && detachmentRelated) {
       add('enhancement',name,text,{id:slug(name),points:Number((`${name} ${text}`.match(/(\d+)\s*(?:pts|points)/i)||[])[1]||0),sourcePath:path});
     } else if(/detachment rule/i.test(type) || (insideDetachment && /rule/i.test(type) && !/unit|model|weapon/i.test(type))) {
@@ -3821,9 +3871,9 @@ function collectImportedRules(doc, detachmentInfo) {
     let cur=r.parentElement, inDetachment=false;
     while(cur){ if(cur===detachmentInfo?.node) inDetachment=true; cur=cur.parentElement; }
     const related=inDetachment || pathLooksDetachmentRelated(path,detachmentName);
-    if(related && /stratagem|\b[123]\s*CP\b|WHEN:.*TARGET:.*EFFECT:/is.test(`${name} ${text}`)) {
-      const cp=Number((`${name} ${text}`.match(/([123])\s*CP/i)||[])[1]||1);
-      add('stratagem',name.replace(/\s+[123]\s*CP.*$/i,'').trim(),text,{cp,phase:extractRuleTiming(text),sourcePath:path});
+    if(related && (/stratagem|\b\d+\s*CP\b/i.test(name)||hasStructuredFields(text))) {
+      const cp=importedCP(name,text,null);
+      add('stratagem',name.replace(/\s+\(?\d+\s*CP\)?.*$/i,'').trim(),text,{cp,phase:extractRuleTiming(text),sourcePath:path});
     } else if(inDetachment) add('detachment',name,text,{sourcePath:path});
     else if(/army rule|faction rule|oath of moment|templar vows/i.test(`${name} ${text}`)) add('army',name,text,{sourcePath:path});
   });
@@ -3843,8 +3893,8 @@ function collectImportedRules(doc, detachmentInfo) {
       chars.filter(c=>(c.getAttribute('name')||'').trim().toUpperCase()===label).forEach(c=>lines.push(`${label}: ${c.textContent.trim()}`));
     });
     const text=lines.join('\n');
-    const cp=Number((`${name} ${text}`.match(/([123])\s*CP/i)||[])[1]||1);
-    add('stratagem',name.replace(/\s+[123]\s*CP.*$/i,'').trim(),text,{cp,phase:extractRuleTiming(text),sourcePath:path});
+    const cp=importedCP(name,text,sel);
+    add('stratagem',name.replace(/\s+\(?\d+\s*CP\)?.*$/i,'').trim(),text,{cp,phase:extractRuleTiming(text),sourcePath:path});
   });
   return dedupeBy(out,r=>`${r.kind}|${r.name.toLowerCase()}|${r.text}`).slice(0,500);
 }
@@ -3938,6 +3988,7 @@ function parseRosterJson(data, sourceName='roster.json') {
 }
 
 try {
+  refreshSavedReferences();
   init();
 } catch(error) {
   console.error('Astartes Forge failed to initialise:', error);

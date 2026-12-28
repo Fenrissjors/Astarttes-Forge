@@ -46,7 +46,7 @@
 
   stratagemCard=function(s){
     const rule=structuredStratagem(s);
-    const cp=Number.isFinite(rule.cp)?rule.cp:1;
+    const cp=Number.isFinite(rule.cp)?rule.cp:'—';
     const phaseClass=stratagemPhaseClass(rule.phase||'Detachment');
     const fields=stratagemFields(rule);
     const rows=[['WHEN',fields.when],['TARGET',fields.target],['EFFECT',fields.effect],['RESTRICTION',fields.restriction]].filter(([,value])=>value);

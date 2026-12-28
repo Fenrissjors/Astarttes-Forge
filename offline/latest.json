@@ -1,7 +1,11 @@
 {
   "channel": "offline-beta",
-  "version": "4.3.2",
+  "version": "4.4.0",
   "history": [
+    {
+      "version": "4.4.0",
+      "notes": "Browse four factions, 72 matched-play detachments and 296 stratagems. Check roster points against the reference cards. Older detachments are marked Legacy."
+    },
     {
       "version": "4.3.2",
       "notes": "Green status light, last successful check in local time and live download progress. Updates are verified before restart. Roll back offline from this panel."
@@ -19,6 +23,6 @@
       "notes": "New Recruit import fixes and roster point checks."
     }
   ],
-  "size": 197157,
-  "sha256": "b39314b7b2545b67f9733b8714c4e3263b9fa41a9ddc57725088654d7e4d8e99"
+  "size": 220742,
+  "sha256": "880c847ade64623d90c24e96ed2b25fb7792e6ffdad149f7d719e4fb4821a8db"
 }
