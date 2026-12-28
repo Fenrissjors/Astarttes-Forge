@@ -1,0 +1,19 @@
+{
+  "channel": "offline-beta",
+  "version": "4.3.1",
+  "history": [
+    {
+      "version": "4.3.1",
+      "notes": "Automatic startup checks, manual update checks, release notes and offline rollback. Keeps your current profile, roster and artwork."
+    },
+    {
+      "version": "4.3.0",
+      "notes": "First offline desktop build. Includes Space Wolves leader links and wargear costs."
+    },
+    {
+      "version": "4.2.1",
+      "notes": "New Recruit import fixes and roster point checks."
+    }
+  ],
+  "sha256": "c478c63a18191fa5b5b4f7c23fdc6749cabe4cf4dfee627d81c9027002807b88"
+}
