@@ -14,3 +14,6 @@ assert.deepEqual(parse('Alpha (A, B), Beta, • Gamma, beta,'),['Alpha (A, B)','
 assert.deepEqual(parseDescription('A different rule: Immortals, Doomsday Ark'),[]);
 assert.deepEqual(eligible('LOKHUST HEAVY DESTROYERS'),[]);
 console.log('PASS: inline and bulleted attachment lists');
+assert.deepEqual(parseDescription('- **Restriction:** Support: can join **BOYZ**, **BREAKA BOYZ**, **NOBZ**\n- **Result:** this model may be attached'),['BOYZ','BREAKA BOYZ','NOBZ']);
+assert.deepEqual(parseDescription('- **Restriction:** attachable to **^^Beast Snagga Boyz^^** units only'),['Beast Snagga Boyz']);
+assert.deepEqual(parseDescription('Attach target (optional): **WARBIKERS**'),['WARBIKERS']);

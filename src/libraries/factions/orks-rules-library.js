@@ -7,7 +7,8 @@
 (function(global){
   'use strict';
   const base=global.ASTARTES_RULES_LIBRARY;
-  if(!base) return;
+  // The archived registry must never replace a loaded matched-play catalogue.
+  if(!base || base.armyRulesByFaction?.orks) return;
 
   const S=(name,phase,summary,cp=1)=>({kind:'stratagem',name,cp,phase,when:phase,target:'See detachment Stratagem conditions.',effect:summary,text:`WHEN: ${phase}\nTARGET: See detachment Stratagem conditions.\nEFFECT: ${summary}`});
   const E=(name,points)=>({kind:'enhancement',name,points,text:`${points} pts`});

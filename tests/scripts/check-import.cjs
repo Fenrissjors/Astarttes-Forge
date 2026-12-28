@@ -19,7 +19,21 @@ let r=await cx.parseRosterFile({name:f,arrayBuffer:()=>b.buffer.slice(b.byteOffs
 cx.r=r;vm.runInContext('state.importedRules=r.rules;state.importedUnits=r.units;state.importedMeta=r;state.roster=r.entries;renderReference()',cx);
 assert.equal(vm.runInContext('rosterPoints()',cx),r.points);
 assert.equal(r.points,r.sourcePoints,f);
-if(f.includes('af-synthetic-')){
+if(r.name==='Orks - stress test' && r.sourcePoints===3000){
+ assert.equal(r.units.length,26);
+ assert.equal(r.restoredLeaders,2);
+ assert.equal(r.restoredSupports,2);
+ assert.equal(r.sourceInspection.warnings.length,0);
+ assert.equal(vm.runInContext('unattachedSupportEntries()',cx).length,0);
+ assert.equal(cx.invalidAttachmentEntries().length,0);
+ for(const [role,name,host] of [['supportId','Bigboss','Boyz'],['supportId','Painboss','Squighog Boyz'],['leaderId','Beastboss','Beast Snagga Boyz'],['leaderId','Deffkilla Wartrike','Warbikers']]){
+   const entry=n=>r.entries[r.units.findIndex(u=>u.name===n)];
+   assert.equal(entry(host)[role],entry(name).id);
+ }
+ assert.equal(r.detachmentsData.length,3);
+ assert.equal(r.detachmentsData.find(d=>d.name==='Kult of Speed').selectedEnhancements[0].name,'Smoky Gubbinz');
+ for(const roll of ['1-2','3-4','5-6'])assert(elements['#referenceRules'].innerHTML.includes(roll+':'));
+}else if(f.includes('af-synthetic-')){
  const faction=r.catalogue.split(' - ').pop().toLowerCase();
  const library=cx.ASTARTES_RULES_LIBRARY;
  const ref=library.lookupDetachment(r.detachment);

@@ -7,8 +7,8 @@
       id:'11th',label:'Warhammer 40,000 11th Edition',
       gameSystemPatterns:[/Warhammer\s*40,?000\s*11th\s*Edition/i],
       unitCharacteristics:['M','T','Sv','W','Ld','OC','InSv','Base'],
-      weaponCharacteristics:['Range','A','BS','WS','S','AP','D','Keywords','Abilities','Special','Description','Capacity','Button Effect'],
-      knownProfileTypes:['Unit','Model','Abilities','Ranged Weapons','Melee Weapons','Detachment Rule','Stratagem','Enhancement','Transport','Try Dat Button!'],
+      weaponCharacteristics:['Range','A','BS','WS','S','AP','D','Keywords','Abilities','Special','Description','Descriptions','Capacity','Button Effect'],
+      knownProfileTypes:['Unit','Model','Abilities','Ranged Weapons','Melee Weapons','Detachment Rule','Stratagem','Enhancement','Transport','Psychic Abilities','Throttlerokkit Shokka Engine','Try Dat Button!'],
       notes:'Current Astartes Forge reference schema. Includes Orks Dread Mob Try Dat Button! table profiles.'
     }
   };

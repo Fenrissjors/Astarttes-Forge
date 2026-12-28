@@ -49,3 +49,15 @@ assert.match(library.lookupDetachment("Medusa's Wrath").stratagems.find(x=>x.nam
 search.value='Stealth';search.oninput();assert.match(output.innerHTML,/does not remove cover/);
 console.log('PASS December balance checks');
 for(const name of ['Darkflight Pursuit','Ironstorm Spearhead'])assert(library.lookupDetachment(name).tags.includes('Ironstorm'));
+// A late archived Ork script used to overwrite the active catalogue after boot.
+vm.runInContext(fs.readFileSync('src/libraries/factions/orks-rules-library.js','utf8'),context);
+assert.equal(context.ASTARTES_RULES_LIBRARY,library);
+const speed=library.detachments['kult-of-speed'];
+const selected=[{name:speed.name,selectedEnhancements:[{name:'Smoky Gubbinz',points:10}]}];
+for(const value of [undefined,null,{}]){
+  const original=speed.bindings;
+  try{speed.bindings=value;assert.equal(library.checkRoster(selected,3000).length,0)}
+  finally{speed.bindings=original}
+}
+assert.equal(library.checkRoster([{...selected[0],selectedEnhancements:[{name:'Smoky Gubbinz',points:11}]}],3000).length,1);
+console.log('PASS late Ork registry and optional bindings');

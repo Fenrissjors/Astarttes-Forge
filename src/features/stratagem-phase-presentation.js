@@ -61,28 +61,3 @@
 
   if(typeof renderReference==='function') renderReference();
 })();
-
-// Multi-faction Phase 2 loader. Kept here temporarily because this feature file
-// is already part of the stable post-app runtime chain. The Orks library mutates
-// the existing Rules Library in-place, then the runtime hardening re-merges any
-// already imported Ork detachment and enforces artwork gating.
-(function(){
-  'use strict';
-  if(window.__astartesOrksPhase2Loader) return;
-  window.__astartesOrksPhase2Loader=true;
-
-  function loadScript(src,onload){
-    const existing=document.querySelector(`script[data-af-dynamic="${src}"]`);
-    if(existing){ if(onload) onload(); return; }
-    const script=document.createElement('script');
-    script.src=src;
-    script.dataset.afDynamic=src;
-    script.onload=()=>onload?.();
-    script.onerror=()=>console.warn(`Could not load ${src}`);
-    document.head.append(script);
-  }
-
-  loadScript('src/libraries/factions/orks-rules-library.js',()=>{
-    loadScript('src/features/orks-phase2-runtime.js');
-  });
-})();

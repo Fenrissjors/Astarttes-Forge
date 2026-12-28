@@ -1,4 +1,4 @@
-// Offline 4.5.0. Matched-play reference facts and short play reminders.
+// Offline 4.5.1. Matched-play reference facts and short play reminders.
 // 2026-12-28: https://wahapedia.ru/wh40k11ed/factions/{space-marines,orks,necrons,tyranids}/
 // Exact roster selections and their costs remain authoritative.
 (function(global){
@@ -154,13 +154,13 @@ function checkRoster(dets,points,meta={}){
    if(d.dp && Number(d.dp)!==ref.dp)warnings.push(d.name+' differs from the reference: '+d.dp+' DP in roster, '+ref.dp+' DP in library.');
    for(const e of d.selectedEnhancements||[]){
      const key=name=>norm(name).replace(/-upgrade$/,'');
-     const match=[...ref.enhancements,...ref.bindings].find(x=>key(x.name)===key(e.name));
+     const match=[ref.enhancements,ref.bindings].filter(Array.isArray).flat().find(x=>key(x.name)===key(e.name));
      if(match && Number.isFinite(e.points) && e.points!==match.points)warnings.push(e.name+' costs '+e.points+' pts in roster and '+match.points+' pts in library. Roster retained.');
    }
  }
  return warnings;
 }
-const manifest={...base.manifest,version:'4.5.0',updated:'2026-12-28',totalDetachments:entries.length,readyDetachments:entries.length,cataloguedDetachments:0,orksDetachments:15,tyranidsDetachments:10,necronsDetachments:12,spaceMarinesDetachments:35};
+const manifest={...base.manifest,version:'4.5.1',updated:'2026-12-28',totalDetachments:entries.length,readyDetachments:entries.length,cataloguedDetachments:0,orksDetachments:15,tyranidsDetachments:10,necronsDetachments:12,spaceMarinesDetachments:35};
 global.ASTARTES_RULES_LIBRARY=Object.freeze({...base,manifest,detachments,checkRoster,
  factionNotes:Object.fromEntries(Object.entries(notesByFaction).map(([id,rows])=>[id,asNotes(rows)])),
  coreUpdates:asNotes(coreUpdates),balanceNotes:Object.fromEntries(Object.entries(balanceNotes).map(([id,rows])=>[id,asNotes(rows)])),

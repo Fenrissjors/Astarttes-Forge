@@ -2115,6 +2115,7 @@ function detachmentRuleStructure(rule={}) {
   return {body:parsed.body||'',restrictions:parsed.restrictions||[],subRules:parsed.subRules||[],blocks:parsed.blocks||[]};
 }
 function formatDetachmentRuleText(rule={}) {
+  if(/^\s*-\s+\*\*/.test(rule.text||''))return formatArmyRuleText(rule.text);
   const s=detachmentRuleStructure(rule);
   const html=(s.blocks||[]).map(block=>{
     if(block.type==='heading') return `<h4 class="detachment-source-heading">${escapeHtml(block.text)}</h4>`;
@@ -3069,7 +3070,7 @@ async function handleNewRecruitImport(event) {
     const imported = await parseRosterFile(file);
     applyImportedRoster(imported);
     const notes=(imported.importWarnings||[]).map(msg=>'<br>'+escapeHtml(msg)).join('');
-    const links=imported.restoredLeaders ? ' · '+imported.restoredLeaders+' Leaders linked' : '';
+    const links=(imported.restoredLeaders ? ' · '+imported.restoredLeaders+' Leaders linked' : '')+(imported.restoredSupports ? ' · '+imported.restoredSupports+' Support linked' : '');
     setImportStatus(`<strong>${imported.units.length} units imported.</strong><br>${escapeHtml(imported.name)} · ${imported.points} pts${(imported.detachments||[imported.detachment]).filter(Boolean).length ? ` · ${escapeHtml((imported.detachments||[imported.detachment]).filter(Boolean).join(' + '))}` : ''}${links}${notes}`, notes?'error':'success');
   } catch (error) {
     console.error(error);
@@ -3252,6 +3253,8 @@ function buildLosslessRosterSourceGraph(doc) {
     const record={
       leading:direct(node,'associations','association').filter(a=>a.getAttribute('name')==='Leading').map(a=>a.getAttribute('to')),
       ledBy:direct(node,'incomingAssociations','incomingAssociation').filter(a=>a.getAttribute('name')==='Leading').map(a=>a.getAttribute('from')),
+      supporting:direct(node,'associations','association').filter(a=>a.getAttribute('name')==='Supporting').map(a=>a.getAttribute('to')),
+      supportedBy:direct(node,'incomingAssociations','incomingAssociation').filter(a=>a.getAttribute('name')==='Supporting').map(a=>a.getAttribute('from')),
       id, sourceId:node.getAttribute('id')||'', entryId:node.getAttribute('entryId')||'', entryGroupId:node.getAttribute('entryGroupId')||'',
       name:(node.getAttribute('name')||'').trim(), type:(node.getAttribute('type')||'').toLowerCase(), number:Number(node.getAttribute('number')||1),
       parentId:parent?nodeToId.get(parent):null, topId:top?nodeToId.get(top):id, path, profileIds:[], ruleIds:[], categoryNames:[], costs:[]
@@ -3495,7 +3498,16 @@ function exactDetachmentRulesFromSelection(detachmentInfo){
   // selected detachment can never bleed into this one.
   [...node.children].filter(x=>x.localName==='rules').forEach(rules=>{
     [...rules.children].filter(x=>x.localName==='rule').forEach(rule=>{
-      pushRule(rule.getAttribute('name')||detachmentInfo.name,textOf(rule,'description'),'direct-rule',rule.getAttribute('id')||'');
+      const label=rule.getAttribute('name')||detachmentInfo.name;
+      let text=textOf(rule,'description');
+      if(/^Try Dat Button!$/i.test(label)){
+        const rows=[...node.querySelectorAll('profile')].filter(p=>/^Try Dat Button! - D6$/i.test(p.getAttribute('typeName')||''));
+        for(const row of rows){
+          const roll=row.getAttribute('name'),effect=textOf(row,'characteristic');
+          if(roll && effect && !text.includes(roll+':'))text+='\n  - **'+roll+':** '+effect;
+        }
+      }
+      pushRule(label,text,'direct-rule',rule.getAttribute('id')||'');
     });
   });
   [...node.children].filter(x=>x.localName==='profiles').forEach(profiles=>{
@@ -3538,7 +3550,8 @@ function isArmyPointCost(name) {
   return /^(pts?|points?)$/i.test(String(name||'').trim());
 }
 
-function restoreLeadingLinks(graph, normalized, warnings) {
+function restoreAttachmentLinks(graph, normalized, warnings, role) {
+  const support=role==='Supporting';
   const bySource=new Map(normalized.units.map((unit,i)=>[unit.sourceSelectionId,{unit,entry:normalized.entries[i]}]));
   const targets=new Map(), leaders=new Map();
   function link(from,to) {
@@ -3549,21 +3562,22 @@ function restoreLeadingLinks(graph, normalized, warnings) {
     leaders.get(to).add(from);
   }
   for(const s of graph.selections) {
-    for(const to of s.leading) link(s.id,to);
-    for(const from of s.ledBy) link(from,s.id);
+    for(const to of (support?s.supporting:s.leading)) link(s.id,to);
+    for(const from of (support?s.supportedBy:s.ledBy)) link(from,s.id);
   }
   let count=0;
   for(const [from,hosts] of targets) {
     const to=hosts.values().next().value;
     const leader=bySource.get(from), host=bySource.get(to);
     if(hosts.size!==1 || leaders.get(to).size!==1 || !leader || !host || leader===host ||
-       !leader.unit.leader || host.unit.leader || isCharacterUnit(host.unit) || isSupportUnit(host.unit)) {
-      warnings.push('Could not restore a Leading association. Check attachments.');
+       !(support?leader.unit.support:leader.unit.leader) || host.unit.leader || isCharacterUnit(host.unit) || isSupportUnit(host.unit)) {
+      warnings.push('Could not restore a '+role+' association. Check attachments.');
       continue;
     }
     // A concrete ID link survives changes to the wording of the Leader ability.
-    if(!canLeaderJoin(leader.unit,host.unit)) leader.unit.canLead.push(host.unit.id);
-    host.entry.leaderId=leader.entry.id;
+    const allowed=support?leader.unit.canSupport:leader.unit.canLead;
+    if(!allowed.includes(host.unit.id))allowed.push(host.unit.id);
+    host.entry[support?'supportId':'leaderId']=leader.entry.id;
     count++;
   }
   return count;
@@ -3588,7 +3602,8 @@ function parseRosterXml(xmlText, sourceName='roster.ros') {
     if((u.leader||u.support) && !u.eligibleBodyguardNames?.length) u.attachmentEligibility='unknown';
   });
   const importWarnings=[];
-  const restoredLeaders=restoreLeadingLinks(sourceGraph,normalized,importWarnings);
+  const restoredLeaders=restoreAttachmentLinks(sourceGraph,normalized,importWarnings,'Leading');
+  const restoredSupports=restoreAttachmentLinks(sourceGraph,normalized,importWarnings,'Supporting');
   const detachmentInfos=detectImportedDetachments(doc);
   const detachmentInfo=detachmentInfos[0]||{id:'imported-detachment',name:'Imported Detachment',node:null,dp:0};
   let uniqueRules=dedupeBy(detachmentInfos.flatMap(info=>collectImportedRules(doc,info)),r=>`${r.kind}|${String(r.name).toLowerCase()}|${r.text}`);
@@ -3665,7 +3680,7 @@ function parseRosterXml(xmlText, sourceName='roster.ros') {
   applyRosterChecks(sourceInspection,detachmentsData,points);
   const structuredArmyModel=buildStructuredArmyModel(sourceGraph,normalized.units,detachmentsData);
   importGraph.structuredArmyModel=structuredArmyModel;
-  return {sourcePoints,restoredLeaders,importWarnings,name,source:sourceName,units:normalized.units,entries:normalized.entries,rules:uniqueRules,points,detachment:detachmentInfo.name,detachments:detachmentInfos.map(d=>d.name),detachmentId:detachmentInfo.id,faction,catalogue,importGraph,sourceInspection,structuredArmyModel,detachmentData,detachmentsData};
+  return {sourcePoints,restoredLeaders,restoredSupports,importWarnings,name,source:sourceName,units:normalized.units,entries:normalized.entries,rules:uniqueRules,points,detachment:detachmentInfo.name,detachments:detachmentInfos.map(d=>d.name),detachmentId:detachmentInfo.id,faction,catalogue,importGraph,sourceInspection,structuredArmyModel,detachmentData,detachmentsData};
 }
 function directChildrenByLocalName(node, localName) {
   return [...node.children].filter(child => child.localName === localName);

@@ -1,7 +1,11 @@
 {
   "channel": "offline-beta",
-  "version": "4.5.0",
+  "version": "4.5.1",
   "history": [
+    {
+      "version": "4.5.1",
+      "notes": "Fix Orks imports with enhancements. Restore Supporting links alongside Leaders, recognise Ork engine and psychic profiles and show the Dread Mob roll table. Re-import the original roster."
+    },
     {
       "version": "4.5.0",
       "notes": "December balance notes for four factions, corrected Reanimation Protocols and Grab It!, model bases, exported points limits and checks for older rosters. Re-import for new profile fields."
@@ -31,6 +35,6 @@
       "notes": "New Recruit import fixes and roster point checks."
     }
   ],
-  "size": 224289,
-  "sha256": "34a0b76c8cbe56b96545f3adedf6c3301943fa0285331ffa9b1901c8eb241ace"
+  "size": 224571,
+  "sha256": "332259397e21b98f9f7ee734d8d5ecefb0f9ceda0311a99b8642e88a25291b8f"
 }

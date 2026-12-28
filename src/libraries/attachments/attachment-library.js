@@ -23,7 +23,13 @@
     const source=String(text||'').replace(/\r/g,'').replace(/\u00a0/g,' ');
     const marker=/this model can be attached to the following units\s*:/i;
     const match=marker.exec(source);
-    if(!match) return [];
+    if(!match){
+      // Some New Recruit profiles put eligible hosts on one labelled line.
+      const line=source.split('\n').find(row=>/(?:support:\s*can join|leader of|attachable to|attach target \(optional\):)/i.test(row.replace(/\*/g,'')));
+      if(!line)return [];
+      const names=line.replace(/\*{2}|\^{2}/g,'').replace(/^.*?(?:support:\s*can join|leader of|attachable to|attach target \(optional\):)\s*/i,'').replace(/\s+units only[.]?$/i,'').trim();
+      return names?parseDescription('This model can be attached to the following units: '+names):[];
+    }
     const tail=source.slice(match.index+match[0].length);
     const out=[];
     for(const raw of tail.split('\n')){
@@ -51,5 +57,5 @@
   function matches(eligibleName, unitName){
     return canonical(eligibleName)===canonical(unitName);
   }
-  global.ATTACHMENT_LIBRARY=Object.freeze({version:'2.4.4-datasheet-structure',normalize,canonical,parseDescription,matches});
+  global.ATTACHMENT_LIBRARY=Object.freeze({version:'2.5.0-attachment-profiles',normalize,canonical,parseDescription,matches});
 })(window);
