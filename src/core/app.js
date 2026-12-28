@@ -1031,7 +1031,10 @@ function statsBlock(unit, label, className='') {
   return `<section class="profile-block ${className}">${label?`<div class="profile-label">${escapeHtml(label)}</div>`:''}<div class="stats">${cells}</div></section>`;
 }
 
-function modelStatsBlocks(unit, className='', suppressSingleLabel=false) {
+function modelStatsBlocks(unit, className='', suppressSingleLabel=false, role='') {
+  if(unit.imported && !unit.modelProfiles?.length && !Object.values(unit.stats||{}).some(v=>v && v!=='—')){
+    return '<div class="profile-block missing-profile">'+escapeHtml(unit.name)+' · No statline'+(!unit.weapons?.length?' or weapon profiles':'')+' in export.</div>';
+  }
   const profiles = Array.isArray(unit.modelProfiles) && unit.modelProfiles.length
     ? unit.modelProfiles
     : [{name: unit.name, stats: unit.stats, count: 1}];
@@ -1053,7 +1056,9 @@ function modelStatsBlocks(unit, className='', suppressSingleLabel=false) {
 
   return [...groups.values()].map(group => {
     const parts=[...group.models].map(([name,count])=>count>1?`${count}× ${name}`:name);
-    const label = suppressSingleLabel && groups.size===1 ? '' : (parts.length ? parts.join(' · ') : unit.name);
+    const redundant=groups.size===1 && group.total===1 && parts[0]===unit.name;
+    const label=role ? [unit.name+' — '+role,...(redundant?[]:parts)].join(' · ')
+      : suppressSingleLabel && redundant ? '' : (parts.join(' · ')||unit.name);
     const base=group.stats?.BASE;
     const caption=base && base!=='—'?[label,'Base '+base].filter(Boolean).join(' · '):label;
     return statsBlock({stats:group.stats}, caption, `${className}${!caption?' no-profile-label':''}`);
@@ -1082,7 +1087,7 @@ function isWeaponKeywordExplanation(name='', text='') {
 }
 
 function stripDescriptionLabel(text=''){
-  return String(text||'').replace(/^\s*description\s*:\s*/i,'').replace(/^\s*desc\.?\s*:\s*/i,'').trim();
+  return String(text||'').replace(/^\s*descriptions?\s*:\s*/i,'').replace(/^\s*desc\.?\s*:\s*/i,'').trim();
 }
 
 function headingModelName(heading=''){
@@ -1090,7 +1095,7 @@ function headingModelName(heading=''){
 }
 
 function shouldShowGroupedModelLabel({groupModel='',heading='',suppressModelLabels=false,groupCount=1}){
-  if(suppressModelLabels) return false;
+  if(suppressModelLabels && groupCount===1) return false;
   if(groupCount!==1) return true;
   const modelKey=normaliseRuleName(groupModel);
   const headingKey=headingModelName(heading);
@@ -1098,6 +1103,12 @@ function shouldShowGroupedModelLabel({groupModel='',heading='',suppressModelLabe
 }
 
 function abilitiesSection(unit, heading, suppressModelLabels=false) {
+  const selected=new Map((unit.selectedEnhancements||[]).map(e=>[e.sourceSelectionId,e]));
+  const upgrades=new Map();
+  for(const a of unit.structuredAbilities||[]){
+    const e=selected.get(a.sourceSelectionId);
+    if(e)upgrades.set(a.model+'\n'+a.name+': '+a.text,e);
+  }
   const groups = (unit.modelAbilities?.length ? unit.modelAbilities : [{model:unit.name, abilities:unit.abilities || []}])
     .map(group => ({
       model: group.model,
@@ -1117,11 +1128,22 @@ function abilitiesSection(unit, heading, suppressModelLabels=false) {
           if (/^support$/i.test(name.trim()) || /^anti\s*-\s*/i.test(name.trim())) return null;
           const cleanName=name.trim();
           const cleanText=stripDescriptionLabel(String(text || cleanName).trim());
-          return {name: cleanName, text: cleanText};
+          return {name: cleanName, text: cleanText, upgrade:upgrades.get(group.model+'\n'+raw)};
         }).filter(a => a && a.text && !/\bclose[\s-]+quarters\b/i.test(`${a.name} ${a.text}`) && !/^support$/i.test(a.name) && !/^anti\s*-\s*/i.test(a.name) && !isGenericAbilityName(a.name) && !isWeaponKeywordExplanation(a.name, a.text))
     })).filter(group => group.abilities.length);
   if (!groups.length) return '';
-  return `<div class="card-section"><h4>${heading}</h4><div class="ability-groups">${groups.map(group => `<div class="ability-group">${shouldShowGroupedModelLabel({groupModel:group.model,heading,suppressModelLabels,groupCount:groups.length})?`<strong>${escapeHtml(group.model)}</strong>`:''}<ul class="ability-list">${group.abilities.map(a => `<li>${a.name ? `<b>${escapeHtml(a.name)}</b>` : ''}${a.text && a.text !== a.name ? `${a.name ? ` — ` : ''}${escapeHtml(a.text)}` : ''}</li>`).join('')}</ul></div>`).join('')}</div></div>`;
+  const item=a=>{
+    const badge=a.upgrade?'<span class="profile-upgrade">'+
+      (/upgrade/i.test(a.upgrade.name)?'Upgrade':'Enhancement')+' · '+escapeHtml(unit.name)+' · '+Number(a.upgrade.points||0)+' pts</span>':'';
+    const title=a.name?'<b>'+escapeHtml(a.name)+'</b>':'';
+    const body=a.text && a.text!==a.name?formatArmyRuleText(a.text,true):'';
+    return '<li>'+badge+title+body+'</li>';
+  };
+  return '<div class="card-section"><h4>'+escapeHtml(heading)+'</h4><div class="ability-groups">'+groups.map(group=>{
+    const show=shouldShowGroupedModelLabel({groupModel:group.model,heading,suppressModelLabels,groupCount:groups.length});
+    return '<div class="ability-group">'+(show?'<strong>'+escapeHtml(group.model)+'</strong>':'')+
+      '<ul class="ability-list">'+group.abilities.map(item).join('')+'</ul></div>';
+  }).join('')+'</div></div>';
 }
 
 function rulesSection(unit, heading='Rules', suppressModelLabels=false) {
@@ -1365,10 +1387,12 @@ function combinedAbilitiesSection(parts=[]) {
 
 function unifiedDatasheetBody({entry,unit,leader,support,leaderWeapons,supportWeapons,unitWeapons,enhancement}) {
   const attached=Boolean(leader||support);
-  const allWeapons=mergeIdenticalWeaponProfiles([...leaderWeapons,...supportWeapons,...unitWeapons]);
+  // Combine raw profiles once so repeated weapons retain every source ID.
+  const allWeapons=mergeIdenticalWeaponProfiles([[leader,leaderWeapons],[support,supportWeapons],[unit,unitWeapons]].flatMap(([owner,rows])=>
+    owner?.imported && owner.weapons?.length && !owner.fixedWeapons?.length && !owner.weaponOptions?.length ? owner.weapons : rows));
   const statsHtml = attached
-    ? `${leader ? statsBlock(leader, `${leader.name} — Leader`, 'leader-profile') : ''}
-       ${support ? statsBlock(support, `${support.name} — Support`, 'support-profile') : ''}
+    ? `${leader ? modelStatsBlocks(leader,'leader-profile',false,'Leader') : ''}
+       ${support ? modelStatsBlocks(support,'support-profile',false,'Support') : ''}
        ${modelStatsBlocks(unit, 'unit-profile')}`
     : modelStatsBlocks(unit,'unit-profile',true);
   const abilitiesHtml = attached
@@ -1408,7 +1432,7 @@ function groupedBySectionBody({entry,unit,leader,support,leaderWeapons,supportWe
   const allWeapons=mergeIdenticalWeaponProfiles([...leaderWeapons,...supportWeapons,...unitWeapons]);
   return `
     <div class="unit-divider"><span>Model Profiles</span></div>
-    ${leader ? statsBlock(leader, `${leader.name} — Leader`, 'leader-profile') : ''}
+    ${leader ? modelStatsBlocks(leader,'leader-profile',false,'Leader') : ''}
     ${support ? statsBlock(support, `${support.name} — Support`, 'leader-profile support-profile') : ''}
     ${modelStatsBlocks(unit, 'unit-profile')}
     ${weaponSection('Ranged Weapons', allWeapons.filter(w=>w.type==='Ranged'))}
@@ -2168,9 +2192,9 @@ function bulletParagraphs(text='') {
   const parts=clean.split(/\n\n+|\n(?=[—-]\s*)/).map(x=>x.replace(/^[—-]\s*/, '').trim()).filter(Boolean);
   return `<ul class="rule-bullets">${parts.map(p=>`<li>${escapeHtml(p)}</li>`).join('')}</ul>`;
 }
-function formatArmyRuleText(text=''){
+function formatArmyRuleText(text='',compact=false){
   // Read indentation before any whitespace or Markdown cleanup.
-  const inline=value=>escapeHtml(value.replace(/\^\^/g,''))
+  const inline=value=>escapeHtml(value.replace(/\^\^|<\/?ins>/gi,''))
     .replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>')
     .replace(/\[([A-Z][A-Z0-9 +'-]*)\]/g,'<span class="army-keyword">[$1]</span>');
   const blocks=[];
@@ -2194,7 +2218,7 @@ function formatArmyRuleText(text=''){
     stack.push(item);
   }
   const list=items=>'<ul>'+items.map(x=>'<li>'+x.body+(x.children.length?list(x.children):'')+'</li>').join('')+'</ul>';
-  return '<div class="official-rule-text army-rule-list">'+blocks.map(b=>b.items?list(b.items):'<p>'+b.paragraph+'</p>').join('')+'</div>';
+  return (compact?'<div class="profile-description">':'<div class="official-rule-text army-rule-list">')+blocks.map(b=>b.items?list(b.items):'<p>'+b.paragraph+'</p>').join('')+'</div>';
 }
 function formatOfficialRuleText(text='', bulletMode=false) {
   if(bulletMode)return formatArmyRuleText(text);
@@ -3474,8 +3498,13 @@ function weaponFromGraphProfile(profile,owner,localRules,modelOwner,index){
   const bracketKeywords=[...rawName.matchAll(/\[([^\]]+)\]/g)].flatMap(m=>parseWeaponKeywords(m[1]));
   const displayName=rawName.replace(/\s*\[[^\]]+\]\s*/g,' ').replace(/\s+/g,' ').trim();
   const characteristicText=get(/^Keywords?$/i,/^Abilities?$/i,/^Special$/i);
-  const profileKeywords=parseWeaponKeywords(characteristicText==='—'?'':characteristicText);
-  const exactLocalKeywords=localRules.flatMap(r=>parseWeaponKeywords(`${r.name} ${r.text}`));
+  // A mode has its own Keywords field. Shared selection rules may describe a different mode.
+  const explicit=profile.characteristics.find(c=>/^Keywords?$/i.test(c.name||''));
+  const profileKeywords=explicit ? String(explicit.value||'').split(/[,;|\n]/)
+    .map(x=>x.replace(/\*\*|\^\^|[\[\]]/g,'').trim()).filter(x=>x && !/^(?:[-–—]+|none|n\/a)$/i.test(x))
+    : parseWeaponKeywords(characteristicText==='—'?'':characteristicText);
+  const siblings=owner.profileIds||[];
+  const exactLocalKeywords=explicit||siblings.length>1?[]:localRules.map(r=>r.name).filter(n=>n && !/^anti$/i.test(n) && WEAPON_KEYWORD_PATTERN.test(n));
   const keywords=dedupeWeaponKeywords([...profileKeywords,...bracketKeywords,...exactLocalKeywords]);
   return {id:`weapon-${owner.sourceId||owner.id}-${profile.sourceId||profile.id}`,sourceSelectionId:owner.id,sourceProfileId:profile.id,modelSourceSelectionId:modelOwner.id,model:modelOwner.name,
     name:displayName,type,range,a:get(/^A$/i,/Attacks/i),skill:get(/^BS$/i,/^WS$/i,/Skill/i),s:get(/^S$/i,/Strength/i),ap:get(/^AP$/i),d:get(/^D$/i,/Damage/i),keywords,
@@ -3602,6 +3631,9 @@ function parseRosterXml(xmlText, sourceName='roster.ros') {
     if((u.leader||u.support) && !u.eligibleBodyguardNames?.length) u.attachmentEligibility='unknown';
   });
   const importWarnings=[];
+  for(const unit of normalized.units){
+    if(!unit.modelProfiles.length)importWarnings.push(unit.name+' has no statline in this export.'+(!unit.weapons.length?' No weapon profiles supplied.':''));
+  }
   const restoredLeaders=restoreAttachmentLinks(sourceGraph,normalized,importWarnings,'Leading');
   const restoredSupports=restoreAttachmentLinks(sourceGraph,normalized,importWarnings,'Supporting');
   const detachmentInfos=detectImportedDetachments(doc);
@@ -3785,6 +3817,7 @@ function nearestSelection(node) {
 const WEAPON_KEYWORD_PATTERN = { test(value=''){ return Boolean(KEYWORD_LIBRARY?.isWeapon?.(value)); } };
 function canonicalWeaponKeyword(value='') {
   const raw=String(value).replace(/[‐‑‒–—−]/g,'-').replace(/\s+/g,' ').trim();
+  if (raw.includes(':'))return raw;
   if (/^anti\s*-/i.test(raw)) return raw.replace(/^anti\s*-\s*/i,'Anti-').replace(/\b[a-z]/g,c=>c.toUpperCase());
   if (/^close[\s-]+quarters$/i.test(raw)) return 'Close Quarters';
   const map={
@@ -3799,6 +3832,7 @@ function canonicalWeaponKeyword(value='') {
 function weaponKeywordFamily(value='') {
   const canonical=canonicalWeaponKeyword(value);
   const lower=canonical.toLowerCase().replace(/\s+/g,' ').trim();
+  if(lower.includes(':'))return lower;
   const anti=lower.match(/^anti-([^0-9]+?)(?:\s+\d\+)?$/i);
   if(anti) return `anti-${anti[1].trim()}`;
   const parameterised=[

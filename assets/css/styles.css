@@ -3651,3 +3651,13 @@ body[data-card-background="white"] .data-card{background:#fff!important}body[dat
 #af-catalogue .army-rule-list strong{float:none;color:inherit}
 #af-catalogue details{margin:16px 0;border-block:1px solid #ffffff30;padding:12px 0}
 #af-catalogue summary{cursor:pointer;color:#f3d9a7;font-weight:700}
+
+.data-card .profile-description{margin:.16em 0 .36em;overflow-wrap:anywhere}
+.data-card .profile-description p,.data-card .profile-description ul{margin:0!important;padding:0!important;line-height:inherit!important}
+.data-card .profile-description ul{list-style:none!important}
+.data-card .profile-description li{margin:.12em 0!important;line-height:inherit!important;list-style:none!important}
+.data-card .profile-description li>ul{padding-inline-start:1.28em!important}
+.data-card .profile-description li>ul>li{list-style:circle!important}
+.data-card .profile-description strong{display:inline!important;font-size:inherit!important;color:inherit!important;text-transform:none!important}
+.data-card .profile-upgrade,.data-card .missing-profile{display:block;font-weight:700;border-left:3px solid var(--card-accent,currentColor);padding:.14em .48em;margin:.22em 0;break-after:avoid}
+@media print{.data-card .profile-description{margin:0 0 .15em}.data-card .profile-description li{margin:0!important}}

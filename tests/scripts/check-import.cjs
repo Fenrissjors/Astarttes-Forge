@@ -19,11 +19,48 @@ let r=await cx.parseRosterFile({name:f,arrayBuffer:()=>b.buffer.slice(b.byteOffs
 cx.r=r;vm.runInContext('state.importedRules=r.rules;state.importedUnits=r.units;state.importedMeta=r;state.roster=r.entries;renderReference()',cx);
 assert.equal(vm.runInContext('rosterPoints()',cx),r.points);
 assert.equal(r.points,r.sourcePoints,f);
+if(process.argv[4]==='datasheets'){
+ const expected=JSON.parse(fs.readFileSync(file+'.expected'));
+ assert.equal(r.points,expected.points);
+ assert.equal(r.units.length,expected.units);
+ assert.equal(r.units.flatMap(x=>x.modelProfiles).length,expected.models);
+ assert.equal(r.units.flatMap(x=>x.weapons).length,expected.weapons);
+ assert.equal(r.restoredLeaders+r.restoredSupports,expected.links.length);
+ for(const [from,role,to] of expected.links){
+   const entry=id=>r.entries[r.units.findIndex(u=>u.sourceSelectionId===id)];
+   assert.equal(entry(to)[role==='Supporting'?'supportId':'leaderId'],entry(from).id);
+ }
+ assert.equal(cx.invalidAttachmentEntries().length,0);
+ const parts=[];
+ for(const entry of r.entries){
+   if(r.entries.some(x=>x.leaderId===entry.id||x.supportId===entry.id))continue;
+   const lookup=id=>r.units[r.entries.findIndex(x=>x.id===id)];
+   const unit=lookup(entry.id),leader=lookup(entry.leaderId),support=lookup(entry.supportId);
+   const html=cx.unifiedDatasheetBody({entry,unit,leader,support,unitWeapons:cx.getEntryWeapons(entry,unit),leaderWeapons:cx.getEntryWeapons({},leader),supportWeapons:cx.getEntryWeapons({},support)});
+   parts.push(html);
+   for(const member of [unit,leader,support].filter(Boolean)){
+     for(const e of member.selectedEnhancements)assert(html.includes(cx.escapeHtml(member.name)+' · '+e.points+' pts'),e.name);
+     for(const weapon of member.weapons){
+       assert(html.includes(cx.escapeHtml(weapon.name)),weapon.name);
+       const normalize=x=>x.toLowerCase().replace(/[\s-]/g,'');
+       const source=weapon.keywordSource.profile.split(',').map(x=>x.trim()).filter(x=>x && x!=='—' && x!=='-');
+       assert.deepEqual(Array.from(weapon.keywords,normalize),source.map(normalize),weapon.name);
+     }
+   }
+ }
+ const html=parts.join('');
+ assert.equal(parts.length,expected.units-expected.links.length);
+ assert.equal((html.match(/class="profile-upgrade"/g)||[]).length,expected.upgrades);
+ if(r.points===2915)for(const model of ['Ravenwing Apothecary','Ravenwing Champion','Ravenwing Ancient'])assert(html.includes(model));
+ if(r.points===3000)assert(html.includes('Wartrakks · No statline'));
+ assert(!html.includes('**'),'unparsed emphasis');
+ console.log('CARDS',parts.length,expected);
+}
 if(r.name==='Orks - stress test' && r.sourcePoints===3000){
  assert.equal(r.units.length,26);
  assert.equal(r.restoredLeaders,2);
  assert.equal(r.restoredSupports,2);
- assert.equal(r.sourceInspection.warnings.length,0);
+ assert(r.sourceInspection.warnings.some(w=>w.includes('Wartrakks has no statline')));
  assert.equal(vm.runInContext('unattachedSupportEntries()',cx).length,0);
  assert.equal(cx.invalidAttachmentEntries().length,0);
  for(const [role,name,host] of [['supportId','Bigboss','Boyz'],['supportId','Painboss','Squighog Boyz'],['leaderId','Beastboss','Beast Snagga Boyz'],['leaderId','Deffkilla Wartrike','Warbikers']]){

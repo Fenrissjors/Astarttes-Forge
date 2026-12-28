@@ -1,5 +1,9 @@
 [
   {
+    "version": "4.6.0",
+    "notes": "Datasheets retain model quantities and attached profiles. Enhancements show bearer and cost. Nested ability text is easier to scan. Missing statlines are flagged."
+  },
+  {
     "version": "4.5.1",
     "notes": "Fix Orks imports with enhancements. Restore Supporting links alongside Leaders, recognise Ork engine and psychic profiles and show the Dread Mob roll table. Re-import the original roster."
   },
