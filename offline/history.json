@@ -1,5 +1,9 @@
 [
   {
+    "version": "4.10.0",
+    "notes": "Battle Reference adds phase and turn filters, searchable roster cards, saved favourites and manual round and CP counters. Your battle is stored locally for the current import."
+  },
+  {
     "version": "4.9.0",
     "notes": "Forge Army Pack now previews each printed sheet. Arrange datasheets, exclude pages and print a numbered book with automatic contents, roster totals, selected upgrades and keyword definitions from New Recruit."
   },
