@@ -77,15 +77,69 @@ function forgePanels(ctx){
   return {main,side};
 }
 
-function forgeFitClean(source,ctx,half,stage){
+// Half-open rectangles in the Blood Angels 1447 x 2048 reference space.
+// Use the shared alpha-safe inset, including the narrowest side ornaments.
+const AF_MASTER=Object.freeze({"canvas":[1447,2048],"body":[362,379,1084,1772],"folio":[362,1776,1084,1810],"title":[265,151,1044,257],"points":[1064,151,1208,257]});
+const forgeMissingFrames=new Set();
+function forgeFrameFor(entry,unit){
+  const profiles=window.ASTARTES_CHAPTER_VISUAL_REGISTRY?.profiles;
+  const meta=state.importedMeta||{};
+  const faction=window.ASTARTES_FACTION_LIBRARY?.detect?.({catalogue:meta.catalogue,faction:meta.faction})?.id
+    ||window.ASTARTES_ACTIVE_FACTION?.()||state.factionKey||meta.factionKey;
+  if(!profiles||!faction)return null;
+  let key=faction;
+  if(faction==='adeptus-astartes'){
+    const fromRoster=detectChapterName([state.importedMeta?.catalogue||'']);
+    key=chapterPresetForName(fromRoster);
+    if(key==='generic-astartes')key=artworkChapterKeyForEntry(entry,unit);
+    if(!profiles[key]||['orks','tyranids','necrons'].includes(key))key='generic-astartes';
+  }
+  const profile=profiles[key],art=profile?.artwork;
+  if(!art?.frameReady||!art.a4Frame||art.renderer!=='adaptive-datasheet'||art.validationStatus&&art.validationStatus!=='PASS')return null;
+  return {key,name:profile.name||key,url:art.a4Frame};
+}
+
+function forgePlaceFrame(page,art){
+  page.classList.add('af-framed');
+  page.dataset.frameName=art.name;
+  page.dataset.frameKey=art.key;
+  const image=document.createElement('img');
+  image.className='af-frame';
+  image.alt='';
+  image.src=art.url;
+  page.prepend(image);
+  if(['generic-astartes','deathwatch','iron-hands','raven-guard'].includes(art.key))page.classList.add('af-dark-plaque');
+  const [w,h]=AF_MASTER.canvas;
+  for(const [selector,[l,t,r,b]] of [['.af-name',AF_MASTER.title],['.af-cost',AF_MASTER.points],['.af-columns',AF_MASTER.body],['.af-foot',AF_MASTER.folio]]){
+    Object.assign(page.querySelector(selector).style,{left:l/w*100+'%',top:t/h*100+'%',width:(r-l)/w*100+'%',height:(b-t)/h*100+'%'});
+  }
+}
+
+function forgeFitPlaque(page){
+  for(const [box,text,start] of [['.af-name','.af-title',21],['.af-cost','.af-cost',16]]){
+    const area=page.querySelector(box),label=page.querySelector(text);
+    for(let pt=start;pt>=9;pt-=.5){
+      label.style.fontSize=pt+'pt';
+      if(area.scrollHeight<=area.clientHeight && area.scrollWidth<=area.clientWidth)break;
+      if(pt===9)return false;
+    }
+  }
+  return true;
+}
+
+function forgeFitClean(source,ctx,half,stage,art=null){
   const page=forgePageTemplate(source,half);
   const {main,side}=forgePanels(ctx);
   const grid=page.querySelector('.af-columns');
   const [left,right]=grid.children;
-  left.append(...main);right.append(...side);
+  if(art){
+    forgePlaceFrame(page,art);
+    left.append(...main,...side);
+  }else{left.append(...main);right.append(...side)}
   stage.append(page);
   const headline=page.querySelector('.af-title');
-  for(let size=half?14:19;size>=10;size--){
+  if(art&&!forgeFitPlaque(page)){page.remove();return null}
+  if(!art)for(let size=half?14:19;size>=10;size--){
     headline.style.fontSize=size+'pt';
     if(headline.scrollWidth<=headline.clientWidth+1 && headline.offsetHeight<=(half?44:62))break;
   }
@@ -97,7 +151,7 @@ function forgeFitClean(source,ctx,half,stage){
   const finish=pages=>{
     pages.forEach((current,i)=>{
       current.querySelector('.af-page-number').textContent=(half?'A5':'A4')+'   /   '+(i+1)+' of '+pages.length;
-      const box=current.getBoundingClientRect();
+      const box=(art?current.querySelector('.af-columns'):current).getBoundingClientRect();
       if(current.scrollWidth>current.clientWidth+1 || current.scrollHeight>current.clientHeight+1 ||
          [...current.querySelectorAll('.af-panel')].some(el=>el.getBoundingClientRect().right>box.right+1 || el.getBoundingClientRect().bottom>box.bottom+1))
         throw Error('Content outside page for '+ctx.unit.name);
@@ -109,6 +163,7 @@ function forgeFitClean(source,ctx,half,stage){
   if(room()<=0)throw Error('No printable area. Open Print Preview and retry.');
   for(const size of sizes){
     page.style.setProperty('--af-size',size+'pt');
+    if(art){if(fits(left))return finish([page]);continue}
     for(const width of ratios){
       grid.style.gridTemplateColumns='minmax(0,'+width+'fr) minmax(0,'+(100-width)+'fr)';
       if(fits(left) && fits(right))return finish([page]);
@@ -156,7 +211,7 @@ function forgeFitClean(source,ctx,half,stage){
   };
   const flow=forgePagePlan([...main,...side].map(measure),capacity,gap,split);
   left.replaceChildren();right.replaceChildren();
-  const pages=forgeSheetGroups(flow,true).map(pair=>{
+  const pages=forgeSheetGroups(flow,!art).map(pair=>{
     const copy=page.cloneNode(true);
     stage.append(copy);
     const columns=copy.querySelectorAll('.af-col');
@@ -173,17 +228,15 @@ function forgePrintPages(entry,stage){
   const source=printCardElement(entry);
   if(!source || !unit)throw Error('Missing datasheet. Check the roster selection.');
   const half=printPhysicalFormat()==='a5Landscape';
-  const art=!half && source.matches('.artwork-print-page,.adaptive-datasheet-artwork');
-  if(art){
-    stage.append(source);
-    fitAdaptiveArtworkToPage(source);
-    const panels=source.querySelector('.artwork-print-panels');
-    const overflow=source.dataset.adaptiveFits==='false'||(panels && (panels.scrollHeight>panels.clientHeight+1||panels.scrollWidth>panels.clientWidth+1));
-    source.remove();
-    if(!overflow)return [source];
+  const requested=!half&&cleanPrintSettings().frame!==false;
+  const art=requested?forgeFrameFor(entry,unit):null;
+  const ctx=artworkPrintContext(entry,unit);
+  if(art&&!forgeMissingFrames.has(art.url)){
+    const framed=forgeFitClean(source,ctx,false,stage,art);
+    if(framed)return framed;
   }
-  const pages=forgeFitClean(source,artworkPrintContext(entry,unit),half,stage);
-  if(art)for(const page of pages)page.dataset.frameFallback='true';
+  const pages=forgeFitClean(source,ctx,half,stage);
+  if(requested)for(const page of pages)page.dataset.frameFallback=art&&!forgeMissingFrames.has(art.url)?'Title too long':'No available frame';
   return pages;
 }
 
@@ -228,9 +281,21 @@ function forgeRenderGallery(keepReport=false){
   try{
     const cards=forgeMeasureStage(stage=>forgePrintPages(entries[index],stage));
     const first=cards[0];
-    const clean=first.classList.contains('af-page');
-    status.textContent=(first.dataset.frameFallback?'Artwork area exceeded. Clean layout used. ':'')+
-      (clean?'Clean · '+first.style.getPropertyValue('--af-size'):'Artwork')+' · '+cards.length+(cards.length===1?' card':' cards · continued in reading order');
+    const label=first.dataset.frameName?first.dataset.frameName+' · A4 artwork':'Clean';
+    status.textContent=(first.dataset.frameFallback?first.dataset.frameFallback+'. ':'')+
+      label+' · '+first.style.getPropertyValue('--af-size')+' · '+cards.length+(cards.length===1?' card':' cards · continued in reading order');
+    for(const card of cards){
+      const image=card.querySelector('.af-frame');
+      if(image){
+        const missing=()=>{
+          if(forgeMissingFrames.has(image.getAttribute('src')))return;
+          forgeMissingFrames.add(image.getAttribute('src'));
+          if(preview.contains(card))forgeRenderGallery();
+        };
+        image.addEventListener('error',missing,{once:true});
+        if(image.complete&&!image.naturalWidth)queueMicrotask(missing);
+      }
+    }
     const shells=cards.map(card=>{
       const shell=document.createElement('div');
       shell.className='true-print-preview-shell';
@@ -269,6 +334,7 @@ async function forgeAudit(entries,select){
   const output=document.getElementById('afLayoutReport');
   const version=++forgeAuditGeneration;
   const half=printPhysicalFormat()==='a5Landscape';
+  const checkedFrames=new Set();
   const issues=[];
   let total=0,continued=0,failed=0;
   button.disabled=true;
@@ -280,6 +346,21 @@ async function forgeAudit(entries,select){
       await new Promise(resolve=>requestAnimationFrame(resolve));
       if(version!==forgeAuditGeneration)return;
       try{
+        if(!half&&cleanPrintSettings().frame!==false){
+          const art=forgeFrameFor(entry,unitById(entry.unitId));
+          if(art&&!checkedFrames.has(art.url)){
+            checkedFrames.add(art.url);
+            const loaded=await new Promise(resolve=>{
+              const img=new Image();
+              img.onload=()=>resolve(true);
+              img.onerror=()=>resolve(false);
+              img.src=art.url;
+            });
+            if(version!==forgeAuditGeneration)return;
+            if(loaded)forgeMissingFrames.delete(art.url);
+            else forgeMissingFrames.add(art.url);
+          }
+        }
         const cards=forgeMeasureStage(stage=>forgePrintPages(entry,stage));
         const notes=[];
         if(!cards.length)throw Error('Missing datasheet');

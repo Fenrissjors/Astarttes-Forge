@@ -31,6 +31,8 @@ if(process.argv[4]==='datasheets'){
    assert.equal(entry(to)[role==='Supporting'?'supportId':'leaderId'],entry(from).id);
  }
  assert.equal(cx.invalidAttachmentEntries().length,0);
+ const frame=['black-templars','blood-angels','dark-angels','imperial-fists',null,'orks','space-wolves','tyranids','ultramarines'][i];
+ for(const entry of r.entries)assert.strictEqual(cx.forgeFrameFor(entry,r.units[r.entries.indexOf(entry)])?.key??null,frame,r.catalogue);
  const parts=[];
  for(const entry of r.entries){
    if(r.entries.some(x=>x.leaderId===entry.id||x.supportId===entry.id))continue;

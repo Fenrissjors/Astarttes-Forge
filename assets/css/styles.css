@@ -3728,3 +3728,16 @@ body[data-card-background="white"] .data-card{background:#fff!important}body[dat
 .af-page .af-stat .af-inv-save-badge{font-size:max(8pt,.82em)}
 .af-page .af-stat>span:last-child{font-size:max(8pt,.85em)}
 .af-page .af-col>section{display:block}
+
+/* A4 master coordinates are applied before measuring and preview scaling. */
+.af-page.af-framed{display:block;padding:0;--af-gap:.46em;--af-pad:.37em;line-height:1.17}
+.af-framed>.af-frame,.af-framed>.af-head{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:fill;display:block;background:none;padding:0;border:0;pointer-events:none}
+.af-framed>.af-head{color:#171410}
+.af-framed>.af-head img,.af-framed .af-col+.af-col{display:none}
+.af-framed .af-name,.af-framed .af-cost,.af-framed .af-columns,.af-framed .af-foot{position:absolute}
+.af-framed .af-name,.af-framed .af-cost{display:flex;flex-direction:column;justify-content:center;text-align:center;padding:0;border:0;line-height:1.09;text-shadow:0 0 2px #fff}
+.af-framed .af-name>*{flex:none;text-shadow:inherit}
+.af-framed.af-dark-plaque .af-head{color:#fff8df}
+.af-framed.af-dark-plaque .af-name,.af-framed.af-dark-plaque .af-cost{text-shadow:0 1px 2px #000}
+.af-framed .af-columns{grid-template-columns:minmax(0,1fr)}
+.af-framed .af-foot{border:0;padding:0;align-items:center;font-size:7.5pt}

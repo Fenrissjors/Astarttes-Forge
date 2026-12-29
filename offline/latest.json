@@ -1,7 +1,11 @@
 {
   "channel": "offline-beta",
-  "version": "4.7.0",
+  "version": "4.8.0",
   "history": [
+    {
+      "version": "4.8.0",
+      "notes": "A4 artwork uses shared title, points and content zones. Long datasheets continue on numbered frames. Preview shows the detected frame and text size. Clean A4 and A5 remain available."
+    },
     {
       "version": "4.7.0",
       "notes": "Choose any unit in Print Preview. Clean A4 and A5 sheets balance columns, keep long rules readable and continue on extra cards. A5 sheets include a cutting guide."
@@ -43,6 +47,6 @@
       "notes": "New Recruit import fixes and roster point checks."
     }
   ],
-  "size": 231390,
-  "sha256": "ce6f9a4c23f1200e479a5ca12f9410c2ed862ebd15fcc69767781d57b3beb129"
+  "size": 232852,
+  "sha256": "030f09a2c284d9c965c8807b94b566d8ee90bdf2a5fe4b0701d50fca1602b8a3"
 }

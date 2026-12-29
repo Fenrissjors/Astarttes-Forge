@@ -48,6 +48,7 @@ class Element{
  set textContent(t){this.ownText=t}
  get innerText(){return this.textContent}
  set innerHTML(t){this.replaceChildren(...new Element(t==='body'?content:header).children)}
+ prepend(node){node.parent=this;this.children.unshift(node)}
  append(...children){for(const x of children){x.remove();x.parent=this;this.children.push(x)}}
  remove(){if(this.parent)this.parent.children=this.parent.children.filter(x=>x!==this);this.parent=null}
  replaceChildren(...children){this.children=[];this.append(...children)}
@@ -76,16 +77,17 @@ class Element{
 }
 Object.assign(sandbox,{document:{createElement:t=>new Element([t])},unifiedDatasheetBody:()=>'body',getComputedStyle:()=>({rowGap:'6px'})});
 header=['div','','',[
- ['div','af-head','',[['div','af-title'],['span','af-caption'],['b','af-cost']]],
+ ['div','af-head','',[['div','af-name','',[['div','af-title'],['span','af-caption']]],['b','af-cost']]],
  ['div','af-columns','',[['div','af-col'],['div','af-col']]],
  ['div','af-foot','',[['span','af-page-number']]]]];
 const src=new Element(['div']);
-for(const half of [true,false]){
+for(const [half,art] of [[true,null],[false,null],[false,{key:'space-wolves',name:'Space Wolves',url:'test.png'}]]){
  let extra=0;
  for(const data of cases){
    content=data;
    const original=new Element(data);
-   const pages=sandbox.forgeFitClean(src,{unit:{name:'test'}},half,new Element(['stage']));
+   const pages=sandbox.forgeFitClean(src,{unit:{name:'test'}},half,new Element(['stage']),art);
+   if(art)for(const page of pages){assert(page.querySelector('.af-frame'));assert.equal(page.querySelectorAll('.af-col')[1].children.length,0)}
    assert(pages.length);
    extra+=pages.length-1;
    for(const [a,b] of [['tbody > tr','tbody > tr'],['.stat','.af-stat'],['.profile-upgrade','.af-profile-upgrade'],['.ability-list > li','.af-ability-list > li']]){
@@ -93,5 +95,5 @@ for(const half of [true,false]){
    }
    for(const p of pages)assert(parseFloat(p.style['--af-size'])>=(half?8:9));
  }
- console.log('PASS simulated',half?'A5':'A4',cases.length,'datasheets,',extra,'continuations');
+ console.log('PASS simulated',half?'A5':art?'A4 artwork':'A4',cases.length,'datasheets,',extra,'continuations');
 }
