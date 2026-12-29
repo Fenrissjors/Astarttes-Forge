@@ -129,20 +129,26 @@
       </div>
     </section>
     <section id="print-center" class="view">
-      <div class="panel print-center-toolbar"><div><p class="eyebrow">PRINT-FIRST WORKFLOW</p><h2>Forge Army Pack</h2><p class="muted">Choose the pages you want to take to the table, then print or save the complete pack as one PDF.</p></div><button id="generateArmyPack" class="primary">⚒ Forge Army Pack</button></div>
+      <div class="panel print-center-toolbar"><div><p class="eyebrow">PRINT-FIRST WORKFLOW</p><h2>Forge Army Pack</h2><p class="muted">Choose the pages you want to take to the table, then print or save the complete pack as one PDF.</p></div><button id="generateArmyPack" class="primary">Print / Save PDF</button></div>
       <div class="print-center-grid">
         <section class="panel pack-options">
           <p class="eyebrow">PACK CONTENTS</p><h2>Included pages</h2>
           <label class="pack-option"><input type="checkbox" data-pack-section="cover" checked><span><strong>Cover page</strong><small>Army, Chapter, detachment and points.</small></span></label>
-          <label class="pack-option"><input type="checkbox" data-pack-section="overview" checked><span><strong>Army overview</strong><small>Compact roster grouped by battlefield role.</small></span></label>
-          <label class="pack-option"><input type="checkbox" data-pack-section="datasheets" checked><span><strong>Datasheets</strong><small>One combined unit card per A4 page.</small></span></label>
+          <label class="pack-option"><input type="checkbox" data-pack-section="contents" checked><span><strong>Contents</strong><small>Updates automatically as pages change.</small></span></label>
+          <label class="pack-option"><input type="checkbox" data-pack-section="overview" checked><span><strong>Army overview</strong><small>Points, Warlord, attachments and assigned transports.</small></span></label>
+          <label class="pack-option"><input type="checkbox" data-pack-section="datasheets" checked><span><strong>Datasheets</strong><small>Use the order and format below.</small></span></label>
           <label class="pack-option"><input type="checkbox" data-pack-section="army-rules" checked><span><strong>Army & detachment rules</strong><small>Only rules relevant to the imported roster.</small></span></label>
-          <label class="pack-option"><input type="checkbox" data-pack-section="core-stratagems" checked><span><strong>Core Stratagems</strong><small>Compact playing-card reference grid.</small></span></label>
+          <label class="pack-option"><input type="checkbox" data-pack-section="core-stratagems" checked><span><strong>Core Stratagems</strong><small>Phase, command points and effects.</small></span></label>
           <label class="pack-option"><input type="checkbox" data-pack-section="detachment-stratagems" checked><span><strong>Detachment Stratagems</strong><small>Selected detachment reference cards.</small></span></label>
           <label class="pack-option"><input type="checkbox" data-pack-section="enhancements" checked><span><strong>Enhancements</strong><small>Only selected enhancements in the army.</small></span></label>
+          <label class="pack-option"><input type="checkbox" data-pack-section="keywords" checked><span><strong>Keyword reference</strong><small>Definitions from the imported roster.</small></span></label>
+          <label>Datasheet format<select id="bkFormat"><option value="a4-single">A4 portrait</option><option value="a4-two-a5">Two A5 cards per A4 sheet</option></select></label>
+          <details id="bkOrder"><summary>Datasheet order</summary><div id="bkRows"></div></details>
           <p class="pack-note">The PDF uses the current Chapter theme and individual datasheet overrides.</p>
         </section>
-        <section class="panel pack-preview-panel"><div class="section-head"><div><p class="eyebrow">PACK PREVIEW</p><h2 id="packPreviewTitle">No army imported</h2></div><span id="packPageEstimate" class="badge">0 sections</span></div><div id="packPreview" class="pack-preview"></div></section>
+        <section class="panel pack-preview-panel"><div class="section-head"><div><p class="eyebrow">PACK PREVIEW</p><h2 id="packPreviewTitle">No army imported</h2></div><span id="packPageEstimate" class="badge">0 sections</span></div><div class="bk-nav"><button id="bkPrev" aria-label="Previous page">‹</button><select id="bkJump" aria-label="Preview page"></select><button id="bkNext" aria-label="Next page">›</button></div>
+          <div class="bk-actions"><label><input id="bkInclude" type="checkbox"> Include this sheet</label><button id="bkReset">Include all sheets</button></div>
+          <p id="bkReport" role="status"></p><div id="packPreview"></div></section>
       </div>
       <div id="armyPackPrint" class="army-pack-print" aria-hidden="true"></div>
     </section>
@@ -168,6 +174,7 @@
   <script src="src/libraries/factions/current-rules-library.js"></script>
   <script src="src/libraries/art/a4-frame-engine.js"></script>
   <script src="src/features/print-layout.js"></script>
+  <script src="src/features/army-book.js"></script>
   <script src="src/core/app.js"></script>
   <script src="src/features/orks-phase2-runtime.js"></script>
   <script src="src/features/tyranids-phase2-runtime.js"></script>

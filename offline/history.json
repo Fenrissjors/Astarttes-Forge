@@ -1,5 +1,9 @@
 [
   {
+    "version": "4.9.0",
+    "notes": "Forge Army Pack now previews each printed sheet. Arrange datasheets, exclude pages and print a numbered book with automatic contents, roster totals, selected upgrades and keyword definitions from New Recruit."
+  },
+  {
     "version": "4.8.0",
     "notes": "A4 artwork uses shared title, points and content zones. Long datasheets continue on numbered frames. Preview shows the detected frame and text size. Clean A4 and A5 remain available."
   },

@@ -570,7 +570,11 @@ function runFullTestSuite(){
   ));
   results.push(testResult('contrast','Theme contrast',theme.primaryContrast>=4.5&&theme.accentContrast>=4.5&&theme.paperContrast>=4.5,`primary ${theme.primaryContrast.toFixed(1)} · accent ${theme.accentContrast.toFixed(1)} · paper ${theme.paperContrast.toFixed(1)}`,'Theme'));
   let packOk=false,packDetail='';
-  try{ const markup=buildArmyPackMarkup(); const doc=new DOMParser().parseFromString(`<div>${markup}</div>`,'text/html'); const sections=doc.querySelectorAll('[data-pack-output]').length; packOk=sections>=7 && !doc.querySelector('parsererror'); packDetail=`${sections} pack sections generated`; }catch(err){ packDetail=err.message; }
+  try{
+    const sheets=forgeMeasureStage(stage=>ForgeBook.compose(stage,printableEntries(),new Set(['cover','contents','overview','army-rules','enhancements','keywords','core-stratagems','detachment-stratagems','datasheets'])));
+    packOk=['cover','overview','datasheets'].every(key=>sheets.some(p=>p.key===key));
+    packDetail=sheets.length+' A4 sheets generated';
+  }catch(err){packDetail=err.message}
   results.push(testResult('pack','Army Pack preflight',packOk,packDetail,'Print'));
   let storageOk=false,storageDetail='';
   try{ JSON.stringify({roster:state.roster,meta:state.importedMeta,theme:state.theme}); storageOk=true; storageDetail='Current state is serialisable.'; }catch(err){storageDetail=err.message;}
@@ -2277,12 +2281,7 @@ function stratagemUsableByArmy(rule) {
   if (!explicitTargets.length) return true;
   return explicitTargets.some(target => target === 'adeptus astartes' || armyWords.has(target) || [...armyWords].some(w => target.includes(w) || w.includes(target)));
 }
-function renderReference() {
-  const detachments = allDetachments();
-  const rules = state.importedRules || [];
-  const search = $('#rulesSearch')?.value.trim() || '';
-  const phase = $('#phaseFilter')?.value || 'all';
-  const usableOnly = !!$('#usableOnly')?.checked;
+function rosterArmyRules(detachments,rules,search=""){
   const unitAbilityNames = new Set(state.importedUnits.flatMap(u => (u.modelAbilities || []).flatMap(g => (g.abilities || []).map(a => normaliseRuleName(String(a).split(':')[0]).toLowerCase()))));
   // Never render a selected Detachment Rule a second time under Army Rules.
   // Compare both source IDs and normalised name/text because New Recruit can expose
@@ -2303,6 +2302,15 @@ function renderReference() {
     return true;
   });
   armyRules = dedupeBy(armyRules,r=>`${normaliseRuleName(r.name||'').toLowerCase()}|${cleanCodexText(r.text||'').toLowerCase().replace(/\s+/g,' ')}`).filter(r => ruleMatchesSearch(r, search));
+  return armyRules;
+}
+function renderReference() {
+  const detachments = allDetachments();
+  const rules = state.importedRules || [];
+  const search = $('#rulesSearch')?.value.trim() || '';
+  const phase = $('#phaseFilter')?.value || 'all';
+  const usableOnly = !!$('#usableOnly')?.checked;
+  const armyRules=rosterArmyRules(detachments,rules,search);
   const filterStrats = list => list.filter(r => ruleMatchesSearch(r, search) && stratagemPhaseMatches(r, phase) && (!usableOnly || stratagemUsableByArmy(r)));
   const core = filterStrats(coreStratagems);
   $('#referenceDetachmentTitle').textContent = detachmentDisplayName();
@@ -3251,6 +3259,8 @@ function buildLosslessRosterSourceGraph(doc) {
     const id=nodeToId.get(node); const parent=nearestParentSelection(node); const top=nearestTopSelection(node);
     const path=selectionPath(node);
     const record={
+      embarkedIn:direct(node,'associations','association').filter(a=>/^(embarked in|embarked|transported by)$/i.test(a.getAttribute('name'))).map(a=>a.getAttribute('to')),
+      passengers:direct(node,'associations','association').filter(a=>/^(transporting|carrying|transports)$/i.test(a.getAttribute('name'))).map(a=>a.getAttribute('to')),
       leading:direct(node,'associations','association').filter(a=>a.getAttribute('name')==='Leading').map(a=>a.getAttribute('to')),
       ledBy:direct(node,'incomingAssociations','incomingAssociation').filter(a=>a.getAttribute('name')==='Leading').map(a=>a.getAttribute('from')),
       supporting:direct(node,'associations','association').filter(a=>a.getAttribute('name')==='Supporting').map(a=>a.getAttribute('to')),
@@ -3299,6 +3309,7 @@ function buildStructuredSelectionTree(sourceGraph, rootId) {
   const walk=id=>{
     const sel=selectionById.get(id); if(!sel) return null;
     return {
+      embarkedIn:sel.embarkedIn||[],passengers:sel.passengers||[],
       id:sel.id, sourceId:sel.sourceId||'', entryId:sel.entryId||'', entryGroupId:sel.entryGroupId||'',
       name:sel.name||'', type:sel.type||'', number:Number(sel.number||1), parentId:sel.parentId||null, path:[...(sel.path||[])],
       profiles:(profilesByOwner.get(id)||[]).map(x=>({...x,characteristics:(x.characteristics||[]).map(c=>({...c}))})),
@@ -4104,44 +4115,6 @@ function selectedPackSections() {
   return $$('[data-pack-section]').filter(input => input.checked).map(input => input.dataset.packSection);
 }
 
-function packOverviewMarkup() {
-  const groups = new Map();
-  state.roster.forEach(entry => {
-    const unit = unitById(entry.unitId); if (!unit) return;
-    const key = modelGroup(unit); if (!groups.has(key)) groups.set(key, []);
-    const leaderEntry = entry.leaderId ? state.roster.find(x => x.id === entry.leaderId) : null;
-    const leader = leaderEntry ? unitById(leaderEntry.unitId) : null;
-    const supportEntry = entry.supportId ? state.roster.find(x => x.id === entry.supportId) : null;
-    const support = supportEntry ? unitById(supportEntry.unitId) : null;
-    const enhancement = allEnhancements().find(e => e.id === (leaderEntry?.enhancementId || entry.enhancementId));
-    groups.get(key).push({name:unit.name, points:unit.points + (leader?.points || 0) + (support?.points || 0) + (enhancement?.points || 0), leader:leader?.name, support:support?.name, enhancement:enhancement?.name});
-  });
-  const order=['Epic Heroes','Characters','Infantry','Mounted & Beasts','Vehicles','Other Units'];
-  return `<div class="pack-overview-grid">${[...groups.keys()].sort((a,b)=>order.indexOf(a)-order.indexOf(b)).map(group => `<section class="pack-overview-group"><h3>${escapeHtml(group)}</h3>${groups.get(group).map(item => `<div class="pack-overview-unit"><span><strong>${escapeHtml(item.name)}</strong>${item.leader?`<br><small>Leader: ${escapeHtml(item.leader)}</small>`:''}${item.support?`<br><small>Support: ${escapeHtml(item.support)}</small>`:''}${item.enhancement?`<br><small>${escapeHtml(item.enhancement)}</small>`:''}</span><b>${item.points} pts</b></div>`).join('')}</section>`).join('')}</div>`;
-}
-
-function selectedEnhancementsMarkup() {
-  const cards=[];
-  state.roster.forEach(entry => {
-    const owner=unitById(entry.unitId);
-    for(const selected of owner?.selectedEnhancements||[]){
-      const details=allDetachments().flatMap(d=>d.selectedEnhancements||[]).find(e=>e.sourceSelectionId===selected.sourceSelectionId);
-      cards.push(`<article class="pack-enhancement-card"><h3>${escapeHtml(selected.name)}</h3><p><strong>${escapeHtml(owner.name)}</strong> · ${selected.points} pts</p>${details?.text?`<p>${escapeHtml(details.text)}</p>`:''}</article>`);
-    }
-    if (!entry.enhancementId) return;
-    const enhancement=allEnhancements().find(e=>e.id===entry.enhancementId); const unit=unitById(entry.unitId);
-    if(enhancement) cards.push(`<article class="pack-enhancement-card"><h3>${escapeHtml(enhancement.name)}</h3><p><strong>${escapeHtml(unit?.name||'Character')}</strong>${enhancement.points?` · ${enhancement.points} pts`:''}</p>${enhancement.text?`<p>${escapeHtml(enhancement.text)}</p>`:''}</article>`);
-  });
-  return cards.join('') || '<div class="empty">No selected enhancements in this roster.</div>';
-}
-
-
-function printDatasheetMarkup(){
-  return printableEntries().map(entry=>{
-    const card=printCardElement(entry);
-    return card?card.outerHTML:'';
-  }).join('');
-}
 function datasheetPrintPagesMarkup(){ return forgePrintSheets(); }
 function fitMountedPrintRoot(root){
   if(!root) return;
@@ -4167,51 +4140,8 @@ function printDatasheetsOnly(){
   requestAnimationFrame(()=>window.print());
 }
 
-function buildArmyPackMarkup(includeDatasheets=true) {
-  // Refresh source views before cloning their final rendered output.
-  renderReference();
-  const chapter=factionNameFor(state.importedUnits[0]||{});
-  const detachment=detachmentDisplayName();
-  const rosterName=state.importedMeta?.name || 'Imported Army';
-  const cardsHtml=includeDatasheets?datasheetPrintPagesMarkup():'';
-  const armyRulesHtml=($('#armyRules')?.innerHTML||'') + ($('#referenceRules')?.innerHTML||'');
-  const coreHtml=$('#coreStratagemList')?.innerHTML||'';
-  const detHtml=$('#stratagemList')?.innerHTML||'';
-  return `
-    <section class="pack-cover" data-pack-output="cover"><p class="pack-chapter">${escapeHtml(chapter)}</p><h1>${escapeHtml(rosterName)}</h1><h2>${escapeHtml(detachment)}</h2><p class="pack-points">${rosterPoints()} POINTS · ${totalDetachmentPoints()} DP</p><p>Astartes Forge Army Pack</p></section>
-    <section class="pack-section" data-pack-output="overview"><h2 class="pack-section-title">Army Overview</h2>${packOverviewMarkup()}</section>
-    <section class="pack-section pack-datasheets" data-pack-output="datasheets"><h2 class="pack-section-title">Datasheets</h2>${cardsHtml}</section>
-    <section class="pack-section" data-pack-output="army-rules"><h2 class="pack-section-title">Army & Detachment Rules</h2>${armyRulesHtml}</section>
-    <section class="pack-section pack-rules-grid" data-pack-output="core-stratagems"><h2 class="pack-section-title">Core Stratagems</h2><div class="stratagem-list">${coreHtml}</div></section>
-    <section class="pack-section pack-rules-grid" data-pack-output="detachment-stratagems"><h2 class="pack-section-title">${escapeHtml(detachment)} Stratagems</h2><div class="stratagem-list">${detHtml}</div></section>
-    <section class="pack-section" data-pack-output="enhancements"><h2 class="pack-section-title">Selected Enhancements</h2>${selectedEnhancementsMarkup()}</section>`;
-}
-
-function renderPrintCenter() {
-  const preview=$('#packPreview'); if(!preview) return;
-  const selected=selectedPackSections();
-  const labels={cover:'Cover page',overview:'Army overview',datasheets:'Datasheets','army-rules':'Army & detachment rules','core-stratagems':'Core Stratagems','detachment-stratagems':'Detachment Stratagems',enhancements:'Enhancements'};
-  const descriptions={cover:'Chapter, detachment and points',overview:`${state.roster.length} imported roster entries`,datasheets:`${printableEntries().length} combined datasheet pages`,'army-rules':'Army and selected detachment references','core-stratagems':`${coreStratagems.length} compact reference cards`,'detachment-stratagems':`${allDetachments().reduce((n,d)=>n+(d.stratagems||[]).length,0)} selected detachment cards`,enhancements:'Selected Character enhancements'};
-  $('#packPreviewTitle').textContent=state.importedMeta?.name || 'No army imported';
-  $('#packPageEstimate').textContent=`${selected.length} sections`;
-  preview.innerHTML=selected.length?selected.map(key=>`<article class="pack-preview-card"><h3>${labels[key]}</h3><p>${descriptions[key]}</p></article>`).join(''):'<div class="empty">Select at least one section for the army pack.</div>';
-}
-
-function generateArmyPack() {
-  if(!state.roster.length){ setImportStatus('Import a New Recruit roster before generating an army pack.','error'); switchView('builder'); return; }
-  const selected=new Set(selectedPackSections());
-  if(!selected.size){ alert('Select at least one section for the army pack.'); return; }
-  const output=$('#armyPackPrint');
-  try{output.innerHTML=buildArmyPackMarkup(selected.has('datasheets'))}
-  catch(error){console.error(error);alert('Print stopped. '+error.message);return}
-  output.querySelectorAll('[data-pack-output]').forEach(section=>section.classList.toggle('pack-hidden',!selected.has(section.dataset.packOutput)));
-  document.body.classList.remove('print-rules');
-  document.body.classList.add('print-pack');
-  fitMountedPrintRoot(output);
-  // Keep the browser print dialog inside the original user click. Some browsers
-  // can ignore window.print() when it is deferred to requestAnimationFrame.
-  window.print();
-}
+function renderPrintCenter(){ ForgeBook.refresh(); }
+function generateArmyPack(){ ForgeBook.print(); }
 
 window.addEventListener('DOMContentLoaded',()=>{ document.getElementById('refreshDataQuality')?.addEventListener('click',renderDataQualityDashboard); renderDataQualityDashboard(); });
 

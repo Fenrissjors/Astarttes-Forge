@@ -17,7 +17,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert root.get('gameSystemRevision')=='32'
         rows=root.findall('./forces/force/selections/selection')
         profiles=root.findall('.//profile')
-        expected=dict(points=total,models=sum(e.get('typeName')=='Unit' for e in profiles),
+        expected=dict(points=total,warlords=len(root.findall('.//selection[@name="Warlord"]')),models=sum(e.get('typeName')=='Unit' for e in profiles),
             weapons=sum(e.get('typeName') in ['Melee Weapons','Ranged Weapons'] for e in profiles),
             upgrades=len(root.findall('.//cost[@name="Enhancements"]')),
             units=len([e for e in rows if e.get('type') in ['unit','model']]),

@@ -1,7 +1,11 @@
 {
   "channel": "offline-beta",
-  "version": "4.8.0",
+  "version": "4.9.0",
   "history": [
+    {
+      "version": "4.9.0",
+      "notes": "Forge Army Pack now previews each printed sheet. Arrange datasheets, exclude pages and print a numbered book with automatic contents, roster totals, selected upgrades and keyword definitions from New Recruit."
+    },
     {
       "version": "4.8.0",
       "notes": "A4 artwork uses shared title, points and content zones. Long datasheets continue on numbered frames. Preview shows the detected frame and text size. Clean A4 and A5 remain available."
@@ -47,6 +51,6 @@
       "notes": "New Recruit import fixes and roster point checks."
     }
   ],
-  "size": 232852,
-  "sha256": "030f09a2c284d9c965c8807b94b566d8ee90bdf2a5fe4b0701d50fca1602b8a3"
+  "size": 237136,
+  "sha256": "4de96c60284405b812d75153b441495fabc407a44e5fda0c9f09fe3c7036370e"
 }
