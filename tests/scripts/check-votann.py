@@ -8,7 +8,11 @@ cases={'Armoured Trailblazers': 1000, 'Delve Assault Shift': 1000, 'Hearthband':
 with tempfile.TemporaryDirectory() as tmp:
     files=[]
     for i,(name,total) in enumerate(cases.items()):
-        f=max(Path(sys.argv[1]).glob(f'{name}*{total}pts*.rosz'),key=lambda path:('(2)' in path.name,'(1)' in path.name,path.stat().st_mtime_ns))
+        def matches(path):
+            with zipfile.ZipFile(path) as z:
+                force=ET.fromstring(z.read(z.namelist()[0])).find('./{*}forces/{*}force')
+                return 'Leagues of Votann' in force.get('catalogueName','')
+        f=max(filter(matches,Path(sys.argv[1]).glob(f'{name}*{total}pts*.rosz')),key=lambda path:('(2)' in path.name,'(1)' in path.name,path.stat().st_mtime_ns))
         files.append(str(f.resolve()))
         with zipfile.ZipFile(f) as z:data=z.read(z.namelist()[0])
         root=ET.fromstring(data)

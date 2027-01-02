@@ -5,7 +5,7 @@ const tick=()=>new Promise(r=>setTimeout(r,150));
 const req=result=>{let q={result};queueMicrotask(()=>q.onsuccess());return q};
 const db={transaction(){let t={objectStore(){return {get:k=>req(stored.get(k)),put(v,k){stored.set(k,v)}}}};setTimeout(()=>t.oncomplete?.(),1);return t}};
 function el(){const els={};return {style:{setProperty(k,v){this[k]=v}},setAttribute(){},removeAttribute(){},after(){},append(){},replaceChildren(){},querySelector:k=>els[k]??=el(),firstChild:{},lastChild:{}}}
-let online=true, manifest=require('./latest.json'),data=fs.readFileSync(__dirname+'/forge-4.13.0.bin'),reloads=0;
+let online=true, manifest=require('./latest.json'),data=fs.readFileSync(__dirname+'/forge-4.14.0.bin'),reloads=0;
 async function open(){
  const elements=[],doc={open(){},close(){},write(html){this.content=html},body:el(),head:el(),querySelector:q=>q==='.version-tag'?{textContent:doc.content.match(/class="version-tag">([^<]+)/)[1]}:({before(){}}),createElement:()=>{const x=el();elements.push(x);return x}};
  let cx={document:doc,crypto,Response,Blob,AbortSignal,DecompressionStream,localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},location:{reload(){reloads++}},confirm:()=>true,indexedDB:{open:()=>req(db)},fetch:async url=>{if(!online)throw Error();return url.endsWith('.json')?Response.json(manifest):new Response(data)}};
@@ -18,11 +18,11 @@ async function open(){
  return elements;
 }
 (async()=>{
-const previous=fs.readFileSync(__dirname+'/forge-4.12.0.bin');
-stored.set('4.12.0',{data:previous,meta:{version:'4.12.0',channel:'offline-beta',history:manifest.history.slice(1),sha256:require('crypto').createHash('sha256').update(previous).digest('hex')}});
-stored.set('state',{active:'4.12.0',previous:'4.3.1'});
+const previous=fs.readFileSync(__dirname+'/forge-4.13.0.bin');
+stored.set('4.13.0',{data:previous,meta:{version:'4.13.0',channel:'offline-beta',history:manifest.history.slice(1),sha256:require('crypto').createHash('sha256').update(previous).digest('hex')}});
+stored.set('state',{active:'4.13.0',previous:'4.3.1'});
 let [shell,dialog]=await open();
-assert(shell.firstChild.textContent.includes('4.13.0'));
+assert(shell.firstChild.textContent.includes('4.14.0'));
 await dialog.querySelector('#af-install').onclick();assert.equal(reloads,1);
 let stamp,bar;
 [shell,dialog,stamp,bar]=await open();
@@ -34,25 +34,25 @@ online=false;
 assert.equal(shell.firstChild.textContent,'Offline');
 assert(stamp.textContent.includes('Last successful check'));
 await dialog.querySelector('#af-back').onclick();
-assert.equal(stored.get('state').active,'4.12.0');
+assert.equal(stored.get('state').active,'4.13.0');
 [shell,dialog]=await open();
 await dialog.querySelector('#af-back').onclick();
-assert.equal(stored.get('state').active,'4.13.0');
+assert.equal(stored.get('state').active,'4.14.0');
 online=true;
-const html=zlib.gunzipSync(data).toString().replaceAll('4.13.0','4.13.1');
+const html=zlib.gunzipSync(data).toString().replaceAll('4.14.0','4.14.1');
 data=zlib.gzipSync(html);
-manifest={...manifest,version:'4.13.1',size:data.length,history:[{version:'4.13.1',notes:'simulation'},...manifest.history],sha256:require('crypto').createHash('sha256').update(data).digest('hex')};
+manifest={...manifest,version:'4.14.1',size:data.length,history:[{version:'4.14.1',notes:'simulation'},...manifest.history],sha256:require('crypto').createHash('sha256').update(data).digest('hex')};
 [shell,dialog,stamp,bar]=await open();
-assert.equal(shell.firstChild.textContent,'v4.13.1 available');
+assert.equal(shell.firstChild.textContent,'v4.14.1 available');
 const good=data;
 data=data.subarray(5);
 await dialog.querySelector('#af-install').onclick();
-assert.equal(stored.get('state').active,'4.13.0');
+assert.equal(stored.get('state').active,'4.14.0');
 assert.equal(shell.firstChild.textContent,'Update failed');
 data=good;
 await dialog.querySelector('#af-install').onclick();
 assert.equal(bar.value,data.length);assert.equal(bar.max,data.length);
-assert.equal(stored.get('state').active,'4.13.1');
+assert.equal(stored.get('state').active,'4.14.1');
 assert.equal(storage.get('fenrisRoster'),'roster');
-console.log('PASS 4.12.0 -> 4.13.0, status, timestamp, offline rollback/restore, truncated update rejected, progress on simulated subsequent upgrade');
+console.log('PASS 4.13.0 -> 4.14.0, status, timestamp, offline rollback/restore, truncated update rejected, progress on simulated subsequent upgrade');
 })();

@@ -79,7 +79,36 @@ if(process.argv[4]==='datasheets'){
  }
  assert.equal(cx.invalidAttachmentEntries().length,0);
  const votann=expected.votann;
- const tau=!!expected.detachments&&!votann;
+ const cult=expected.cult;
+ const tau=!!expected.detachments&&!votann&&!cult;
+ if(cult){
+   assert(r.catalogue.includes('Genestealer Cults'));
+   assert.deepEqual(r.detachmentsData.map(d=>d.name),expected.detachments);
+   assert.deepEqual(r.units.map(u=>u.points),expected.unitcosts);
+   assert.equal(r.sourceInspection.warnings.length,0);
+   const rules=refs['army-rules'].map(r=>r.body).join(' ');
+   assert(!rules.includes('|---')&&!rules.includes('---Aberrants'));
+   for(const size of ['Incursion: 6','Strike Force: 10','Onslaught: 14'])assert(rules.includes(size),size);
+   if(i===0||i===2)assert(rules.includes('Strike Force: 1000 pts'));
+   for(const det of r.detachmentsData){
+     for(const card of det.stratagems)assert(['any','shooting','movement','fight','charge'].some(phase=>cx.stratagemPhaseMatches(card,phase)),card.name);
+   }
+   if(i===9){
+     assert(r.entries.some(x=>x.leaderId&&x.supportId));
+     for(const name of ['Clamavus','Locus','Biophagus']){
+       const support=r.units.find(u=>u.name===name);
+       assert.equal(support.canSupport.length,name==='Biophagus'?9:6,name);
+     }
+     for(const e of r.units.flatMap(u=>u.selectedEnhancements))assert(!rules.includes(e.name));
+   }
+   assert.equal(refs['army-rules'][0].title,'Cult Ambush');
+   const models=cx.ASTARTES_RULES_LIBRARY.listDetachments().filter(d=>d.faction==='Genestealer Cults');
+   assert.equal(models.length,9);
+   assert.equal(models.flatMap(d=>d.enhancements).length,30);
+   assert.equal(refs['detachment-stratagems'].length,[6,6,6,3,6,6,3,6,3,9][i]);
+   assert.equal(refs['army-rules'].length,[3,2,3,2,2,2,2,2,2,3][i]);
+   if(i===9)assert.deepEqual(r.units.flatMap(u=>u.selectedEnhancements.map(e=>[u.name,e.name,e.points])),[['Locus','Cartographic Data-leech',10],['Patriarch','Assault Commando',15],['Primus','Inspired to Greatness',15]]);
+ }
  if(votann){
    assert(r.catalogue.includes('Leagues of Votann'));
    assert.deepEqual(r.detachmentsData.map(d=>d.name),expected.detachments);
@@ -119,12 +148,12 @@ if(process.argv[4]==='datasheets'){
    if(i===7)assert.deepEqual(r.units.flatMap(u=>u.selectedEnhancements.map(e=>[u.name,e.name,e.points])),[['Cadre Fireblade','Admired Leader',20],['Kroot Lone-spear','Solid-image Projection Unit',20]]);
    assert.equal(refs['detachment-stratagems'].length,[3,3,1,6,6,6,6,9][i]);
  }
- const frame=tau||votann?null:['black-templars','blood-angels','dark-angels','imperial-fists',null,'orks','space-wolves','tyranids','ultramarines'][i];
+ const frame=tau||votann||cult?null:['black-templars','blood-angels','dark-angels','imperial-fists',null,'orks','space-wolves','tyranids','ultramarines'][i];
  for(const entry of r.entries)assert.strictEqual(cx.forgeFrameFor(entry,r.units[r.entries.indexOf(entry)])?.key??null,frame,r.catalogue);
  assert(!('enhancements' in refs));
  assert(!elements['#referenceRules'].innerHTML.includes('enhancement-rule'));
  const emblem=cx.forgeLocalEmblem(r.entries[0],r.units[0]);
- if(tau||votann)assert.equal(emblem,"");else assert(emblem.includes('data:image/svg+xml')&&emblem.includes('alt="'+(frame||'necrons').replace(/-/g,' ')+'"'));
+ if(tau||votann||cult)assert.equal(emblem,"");else assert(emblem.includes('data:image/svg+xml')&&emblem.includes('alt="'+(frame||'necrons').replace(/-/g,' ')+'"'));
  const parts=[];
  for(const entry of r.entries){
    if(r.entries.some(x=>x.leaderId===entry.id||x.supportId===entry.id))continue;

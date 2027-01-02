@@ -27,6 +27,10 @@
       // Parse explicit host lists from compact New Recruit ability profiles.
       // Avoid interpreting unrelated Select or Target instructions as hosts.
       const clean=source.replace(/\*{2}|\^{2}/g,'');
+      const inline=clean.match(/^(?:-\s*Restriction:\s*Leader for:?|Leader: may attach to|Valid attachment targets:|Joins:)\s*([^\n]+)/im);
+      if(inline)return parseDescription('This model can be attached to the following units: '+inline[1].replace(/(?: only)?\.?$/i,'').replace(/;/g,','));
+      const listed=clean.match(/Restriction: may join only\n((?:[ \t]+- [^\n]+(?:\n|$))+)/i);
+      if(listed)return parseDescription('This model can be attached to the following units:\n'+listed[1]);
       const restricted=clean.match(/Restriction:[ \t]*([^\n]+)\n\s*-\s*Result:\s*Leader attachment allowed to these only/i);
       if(restricted)return parseDescription('This model can be attached to the following units: '+restricted[1]);
       const hosts=clean.match(/may join one of:[ \t]*\n((?:[ \t]+[-•][ \t]+[^\n]+(?:\n|$))+)/i);
@@ -66,7 +70,9 @@
     return [...new Map(out.map(name=>[canonical(name),name])).values()];
   }
   function matches(eligibleName, unitName){
-    return canonical(eligibleName)===canonical(unitName);
+    const eligible=canonical(eligibleName).replace('handflamers','hand flamers');
+    const host=canonical(unitName);
+    return eligible===host || (eligible==='acolyte hybrids' && /^acolyte hybrids with (autopistols|hand flamers)$/.test(host));
   }
   global.ATTACHMENT_LIBRARY=Object.freeze({version:'4.11.0-attachment-profiles',normalize,canonical,parseDescription,matches});
 })(window);

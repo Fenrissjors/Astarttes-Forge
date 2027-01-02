@@ -2123,7 +2123,14 @@ function looksLikeRuleHeading(line='') {
   const titleish=significant.filter(w=>/^[A-Z0-9][A-Za-z0-9'’\-]*$/.test(w) || /^(of|the|and|or|to|a|an|in|on|for|as)$/i.test(w)).length;
   return titleish/Math.max(1,significant.length)>=0.75;
 }
+// Convert New Recruit battle-size tables into indented, printable list rows.
+function printableSizeRows(text){
+  return String(text||'').replace(/^[ \t]*\| Battle size \| (?:Resurgence points|Max points) \|\r?\n[ \t]*\|[- |]+\|\r?\n((?:[ \t]*\|[^\n]+\|\r?\n?)+)/gmi,(_,rows)=>
+    rows.replace(/^[ \t]*\|\s*([^|\n]+?)\s*\|\s*([^|\n]+?)\s*\|/gm,'    - $1: $2')
+  ).replace(/---([^\n]+?)---(?= \d+ models)/g,'**$1**');
+}
 function parseDetachmentRuleSections(text='') {
+  text=printableSizeRows(text);
   const clean=cleanCodexText(text);
   if(!clean) return {body:'',restrictions:[],subRules:[],blocks:[]};
   const blocks=[]; const subRules=[]; const restrictions=[];
@@ -2208,6 +2215,7 @@ function bulletParagraphs(text='') {
   return `<ul class="rule-bullets">${parts.map(p=>`<li>${escapeHtml(p)}</li>`).join('')}</ul>`;
 }
 function formatArmyRuleText(text='',compact=false){
+  text=printableSizeRows(text);
   // Read indentation before any whitespace or Markdown cleanup.
   const markup=value=>escapeHtml(value.replace(/\^\^|<\/?ins>/gi,''))
     .replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>')
@@ -3358,7 +3366,7 @@ function selectedUpgradeIndex(detachments){
   const index=new Map();
   for(const d of detachments){
     const ref=RULES_LIBRARY?.lookupDetachment?.(d.name);
-    if(!['Necrons',"T'au Empire",'Leagues of Votann'].includes(ref?.faction))continue;
+    if(!['Necrons',"T'au Empire",'Leagues of Votann','Genestealer Cults'].includes(ref?.faction))continue;
     for(const entry of [...(ref.enhancements||[]),...(ref.bindings||[])]){
       const key=upgradeKey(entry.name);
       index.set(key,index.has(key)?null:entry);
@@ -3467,9 +3475,11 @@ function normalizeArmyFromSourceGraph(sourceGraph, sourceName='roster.ros',upgra
     const modelSelections=ownedSelections.filter(s=>s.type==='model');
     const modelCounts=dedupeBy(modelSelections.map(s=>({sourceSelectionId:s.id,name:s.name,count:Number(s.number||1)})),m=>m.sourceSelectionId);
     const totalModels=modelCounts.reduce((sum,m)=>sum+m.count,0)||Number(root.number||1);
-    const supportEligibility=attachmentEligibilityFromProfiles(allProfiles,'Support');
+    let supportEligibility=attachmentEligibilityFromProfiles(allProfiles,'Support');
     const leaderEligibility=attachmentEligibilityFromProfiles(allProfiles,'Leader');
     const isSupport=rootCategories.some(c=>/(^|\b)support($|\b)/i.test(c)) || allRules.some(r=>/^support$/i.test(r.name)) || supportEligibility.source!=='missing';
+    // Some Cult supports carry the host list under a Leader profile.
+    if(isSupport && supportEligibility.source==='missing' && leaderEligibility.names.length)supportEligibility=leaderEligibility;
     const isLeader=!isSupport && (rootCategories.some(c=>/(^|\b)leader($|\b)/i.test(c)) || allRules.some(r=>/^leader$/i.test(r.name)) || leaderEligibility.source!=='missing');
     const id=`import-${slug(root.name)}-${root.sourceId||index}`;
     const tags=dedupeBy([...rootCategories,...(isLeader?['Leader']:[]),...(isSupport?['Support']:[])],x=>String(x).toLowerCase());
@@ -3540,7 +3550,7 @@ function exactDetachmentRulesFromSelection(detachmentInfo){
   const pushRule=(name,text,sourceType,sourceId='')=>{
     name=String(name||'').trim(); text=String(text||'').trim();
     if(!name||!text) return;
-    const confirmedDetachmentRule=tau && ref.rules.some(r=>RULES_LIBRARY.normalise(r.name)===RULES_LIBRARY.normalise(name));
+    const confirmedDetachmentRule=(tau||ref?.faction==='Genestealer Cults') && ref.rules.some(r=>RULES_LIBRARY.normalise(r.name)===RULES_LIBRARY.normalise(name));
     found.push({kind:'detachment',confirmedDetachmentRule,name,text,sections:parseDetachmentRuleSections(text),sourceType,sourceId,sourceSelectionId:node.getAttribute('id')||'',sourcePath:selectionPath(node)});
   };
   // New Recruit normally stores the selected detachment rule directly below the
@@ -3549,6 +3559,7 @@ function exactDetachmentRulesFromSelection(detachmentInfo){
   [...node.children].filter(x=>x.localName==='rules').forEach(rules=>{
     [...rules.children].filter(x=>x.localName==='rule').forEach(rule=>{
       const label=rule.getAttribute('name')||detachmentInfo.name;
+      if(ref?.faction==='Genestealer Cults' && /^(ignores cover|sustained hits(?: \d+)?)$/i.test(label.trim()))return;
       if(tau && /^(assault|lethal hits|sustained hits(?: \d+)?)$/i.test(label.trim()))return;
       let text=textOf(rule,'description');
       if(/^Try Dat Button!$/i.test(label)){

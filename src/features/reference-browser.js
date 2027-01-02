@@ -3,7 +3,7 @@
   const trigger=document.getElementById('browseLibrary');
   if(!trigger)return;
   const library=window.ASTARTES_RULES_LIBRARY;
-  const keys={'Adeptus Astartes':'adeptus-astartes',"T'au Empire":'tau-empire','Leagues of Votann':'leagues-of-votann',Orks:'orks' ,Necrons:'necrons',Tyranids:'tyranids'};
+  const keys={'Adeptus Astartes':'adeptus-astartes',"T'au Empire":'tau-empire','Leagues of Votann':'leagues-of-votann','Genestealer Cults':'genestealer-cults',Orks:'orks' ,Necrons:'necrons',Tyranids:'tyranids'};
   const cards=library.listDetachments();
   const dialog=document.createElement('dialog');
   dialog.id='af-catalogue';

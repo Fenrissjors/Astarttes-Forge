@@ -32,7 +32,7 @@ const forgeInsignia=(()=>{
 function forgeLocalEmblem(entry,unit){
   const meta=state.importedMeta||{};
   const faction=window.ASTARTES_FACTION_LIBRARY?.detect?.({catalogue:meta.catalogue,faction:meta.faction})?.id||state.factionKey;
-  if(faction==='tau-empire'||faction==='leagues-of-votann')return '';
+  if(faction==='tau-empire'||faction==='leagues-of-votann'||faction==='genestealer-cults')return '';
   const key=faction&&faction!=='adeptus-astartes'?faction:forgeFrameFor(entry,unit)?.key||artworkChapterKeyForEntry(entry,unit);
   return '<img class="chapter-emblem-image" width="48" height="48" src="'+forgeInsignia(key)+'" alt="'+escapeHtml(key.replace(/-/g,' '))+'">';
 }

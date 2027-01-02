@@ -6,7 +6,7 @@ Astartes Forge is a print companion. Prioritise roster import, accurate rules, r
 
 ## Current priority — Xenos first
 
-1. Validate Leagues of Votann across all ten detachments, including mixed lists.
+1. Validate Genestealer Cults across all nine detachments, including mixed lists.
 2. Complete remaining Xenos before other factions, using shared import and clean A4/A5 layouts.
 3. After faction coverage is complete, review all frames together against a common standard and reintroduce the revised frames gradually. Preserve existing frames and emblems until replacements are ready. Defer emblem redesign.
 

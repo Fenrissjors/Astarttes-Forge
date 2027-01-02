@@ -1,7 +1,11 @@
 {
   "channel": "offline-beta",
-  "version": "4.13.0",
+  "version": "4.14.0",
   "history": [
+    {
+      "version": "4.14.0",
+      "notes": "Genestealer Cults: nine detachments, Cult Ambush, printable army rules, Leaders and Support. Re-import the original New Recruit roster."
+    },
     {
       "version": "4.13.0",
       "notes": "Leagues of Votann: ten detachments, printable rules, selected upgrades and Leader links. Re-import the original New Recruit roster."
@@ -79,6 +83,6 @@
       "notes": "New Recruit import fixes and roster point checks."
     }
   ],
-  "size": 248820,
-  "sha256": "3e0108aa73ee8e6ce44f4f31f5b4d9efb65370d21e9a4d9fe1b2a6bb00e69915"
+  "size": 255007,
+  "sha256": "19c0b77e5f7069b240165a76c6323ec3861eb05660ce5c350bb294b91d1bd6af"
 }
