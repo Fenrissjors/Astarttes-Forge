@@ -4,10 +4,10 @@
 
 Astartes Forge is a print companion. Prioritise roster import, accurate rules, readable datasheets, artwork, print preview and PDF army packs. Keep live match tracking, round counters and command point management out of the app.
 
-## Current priority — complete Necrons
+## Current priority — Xenos first
 
-1. Finish Necron roster import, rules coverage, attachment checks, printable datasheets and Army Pack tests before starting another faction.
-2. Add the remaining factions using the shared import and clean A4/A5 print layouts. New artwork is not required for faction support.
+1. Validate T’au Empire across all seven detachments, including mixed lists.
+2. Complete remaining Xenos before other factions, using shared import and clean A4/A5 layouts.
 3. After faction coverage is complete, review all frames together against a common standard and reintroduce the revised frames gradually. Preserve existing frames and emblems until replacements are ready. Defer emblem redesign.
 
 Keep the approved ability labels and imported enhancements on their bearers. Preview the full page automatically.

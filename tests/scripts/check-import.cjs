@@ -78,12 +78,28 @@ if(process.argv[4]==='datasheets'){
    assert.equal(entry(to)[role==='Supporting'?'supportId':'leaderId'],entry(from).id);
  }
  assert.equal(cx.invalidAttachmentEntries().length,0);
- const frame=['black-templars','blood-angels','dark-angels','imperial-fists',null,'orks','space-wolves','tyranids','ultramarines'][i];
+ const tau=!!expected.detachments;
+ if(tau){
+   assert(r.catalogue.includes("T'au Empire"));
+   assert.deepEqual(r.detachmentsData.map(d=>d.name),expected.detachments);
+   assert.deepEqual(r.units.map(u=>u.points),expected.unitcosts);
+   assert.equal(r.sourceInspection.warnings.length,0);
+   const models=cx.ASTARTES_RULES_LIBRARY.listDetachments().filter(d=>d.faction==="T'au Empire");
+   assert.equal(models.length,7);
+   assert.equal(cx.selectedUpgradeIndex(models).size,23);
+   const army=refs['army-rules'];
+   assert.equal(army.length,[2,4,2,2,3,2,2,5][i]);
+   assert.equal(army[0].title.toLowerCase(),'for the greater good');
+   if(i===4)assert.deepEqual(r.detachmentsData[0].rules.map(r=>r.name),["Hunter's Instincts",'Skirmish Fighters']);
+   if(i===7)assert.deepEqual(r.units.flatMap(u=>u.selectedEnhancements.map(e=>[u.name,e.name,e.points])),[['Cadre Fireblade','Admired Leader',20],['Kroot Lone-spear','Solid-image Projection Unit',20]]);
+   assert.equal(refs['detachment-stratagems'].length,[3,3,1,6,6,6,6,9][i]);
+ }
+ const frame=tau?null:['black-templars','blood-angels','dark-angels','imperial-fists',null,'orks','space-wolves','tyranids','ultramarines'][i];
  for(const entry of r.entries)assert.strictEqual(cx.forgeFrameFor(entry,r.units[r.entries.indexOf(entry)])?.key??null,frame,r.catalogue);
  assert(!('enhancements' in refs));
  assert(!elements['#referenceRules'].innerHTML.includes('enhancement-rule'));
  const emblem=cx.forgeLocalEmblem(r.entries[0],r.units[0]);
- assert(emblem.includes('data:image/svg+xml')&&emblem.includes('alt="'+(frame||'necrons').replace(/-/g,' ')+'"'));
+ if(tau)assert.equal(emblem,"");else assert(emblem.includes('data:image/svg+xml')&&emblem.includes('alt="'+(frame||'necrons').replace(/-/g,' ')+'"'));
  const parts=[];
  for(const entry of r.entries){
    if(r.entries.some(x=>x.leaderId===entry.id||x.supportId===entry.id))continue;

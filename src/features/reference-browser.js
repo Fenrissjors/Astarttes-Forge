@@ -3,7 +3,7 @@
   const trigger=document.getElementById('browseLibrary');
   if(!trigger)return;
   const library=window.ASTARTES_RULES_LIBRARY;
-  const keys={'Adeptus Astartes':'adeptus-astartes',Orks:'orks',Necrons:'necrons',Tyranids:'tyranids'};
+  const keys={'Adeptus Astartes':'adeptus-astartes',"T'au Empire":'tau-empire',Orks:'orks' ,Necrons:'necrons',Tyranids:'tyranids'};
   const cards=library.listDetachments();
   const dialog=document.createElement('dialog');
   dialog.id='af-catalogue';
@@ -13,7 +13,7 @@
     <h2 id="af-library-title">Rules Library</h2>
     <div><select aria-label="Faction"></select><select aria-label="Detachment"></select>
     <input type="search" placeholder="Search this faction" aria-label="Search faction rules"></div>
-    <small>Quick references · 28 Dec 2026 · Check full restrictions in the faction pack. Points come from your roster. December balance notes are selective.</small></header>
+    <small>Quick references · 2 Jan 2027 · Check full restrictions in the faction pack. Points come from your roster. December balance notes are selective.</small></header>
     <section aria-live="polite"></section>`;
   document.body.append(dialog);
   const [faction,pick]=dialog.querySelectorAll('select');
@@ -39,7 +39,7 @@
     if(faction.value==='Adeptus Astartes'){
       for(const [key,items] of Object.entries(library.chapterRules)) html+=group('Chapter notes · '+key.replaceAll('-',' '),items);
     }
-    const news=group('Core rules',library.coreUpdates)+group(faction.value,library.balanceNotes[key]);
+    const news=group('Core rules',library.coreUpdates)+group(faction.value,library.balanceNotes[key]||[]);
     if(news)html+='<details '+(query?'open':'')+'><summary>December 2026 · Balance updates</summary>'+news+'</details>';
     for(const d of cards.filter(x=>x.faction===faction.value && (query||x.id===pick.value))){
       const all=matches(d.name);

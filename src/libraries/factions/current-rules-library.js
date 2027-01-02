@@ -121,6 +121,110 @@ const entries=[
 ["Tyranids", "Talons of the Norn Queen", 1, "Take and Hold", [["Higher Imperatives", "Norn Emissary and Norn Assimilator units gain Protean Purpose, letting each unit reselect its Singular Purpose once per battle in your Command phase."]], [["Destabilising Predation (Upgrade)", 20, "Norn Emissary gains ranged Anti-Character 2+."], ["Synaptoprescience (Upgrade)", 30, "Norn Assimilator gains a 4++ save."]], [["Catalytic Biofortification", 1, "Any phase", "NORN ASSIMILATOR", "A Norn Assimilator gains Feel No Pain 4+ against mortal wounds.", ""], ["Lesser Prey", 1, "Fight phase", "NORN ASSIMILATOR / NORN EMISSARY", "A Norn Assimilator or Norn Emissary gains +2 Strength on melee attacks.", "Fight selection"], ["Tanglestrike Rounds", 1, "Shooting phase", "NORN ASSIMILATOR", "After a Norn Assimilator shoots, one hit enemy becomes tethered and loses Movement until your next Command phase.", "After shooting"]]],
 ["Tyranids", "Warrior Bioform Onslaught", 1, "Take and Hold", [["Leader-beasts", "Tyranid Warriors units gain Tyranid Warriors and Battleline; Tyranid Warriors, Tyranid Prime with lash whip and Winged Tyranid Prime models gain a 5+ invulnerable save."]], [["Elevated Might", 30, "Reroll melee wounds and improve AP by 1."], ["Ocular Adaptation", 20, "Unit gains +1 to hit in melee."]], [["Alien Physiology", 1, "Opponent’s Shooting phase or Fight phase", "TYRANID WARRIORS", "Attacks stronger than a targeted Tyranid Warriors unit’s Toughness suffer -1 to Wound.", "Target selection"], ["Synaptic Micronodes", 1, "Movement phase", "TYRANID WARRIORS", "Secure an objective controlled by a Tyranid Warriors unit at the end of Movement.", ""], ["Parasitic Payload", 1, "Shooting phase", "TYRANID WARRIORS", "A Tyranid Warriors unit’s ranged attacks gain Ignores Cover.", "Shooting selection"]]]
 ];
+// T'au Empire. Matched play, faction pack 1.3. Short fallback reminders.
+// https://wahapedia.ru/wh40k11ed/factions/t-au-empire/ (December 2026)
+// Roster selections, profile wording and prices take priority over these summaries.
+const tau="T'au Empire";
+army['tau-empire']=[['For the Greater Good',`- **When:** Start of your Shooting phase. Choose Observers from units with this ability.
+- **Spot:** Each Observer still able to shoot that has not shot can mark one visible enemy. Exclude Battle-shocked units and Fortifications. No duplicate marks.
+- **Guided:** Other units with this ability gain +1 BS against Spotted targets. A Markerlight Observer also grants Ignores Cover against its mark.
+- **Duration:** This phase.`]];
+notesByFaction['tau-empire']=[['Strategic Commander',cp]];
+entries.push(
+ [tau,'Kauyon',2,'Reconnaissance',[
+  ['Patient Hunter','Rounds 3–5: ranged weapons gain Sustained Hits 1. Guided fire into Spotted targets may disregard BS and hit modifiers.']
+ ],[
+  ['Exemplar of the Kauyon',20,'Non-Shaper leader: the led unit benefits from Patient Hunter from round 2.'],
+  ['Precision of the Patient Hunter',15,'Bearer gains +1 to ranged hits, plus +1 to ranged wounds from round 3.'],
+  ['Solid-image Projection Unit',20,'After deployment reposition up to three units. Strategic Reserves are allowed beyond the usual cap.'],
+  ['Through Unity, Devastation',30,'Non-Shaper leader: while the led unit observes, Guided weapons gain Lethal Hits against their Spotted target for the phase.']
+ ],[
+  ['A Tempting Trap',1,'Your Shooting phase','Unactivated unit, rounds 3–5','First use: designate a permanent trap objective outside enemy deployment. Gain +1 to ranged wound rolls against enemies on it this phase.'],
+  ['Point-Blank Ambush',1,'Your Shooting phase','Unit yet to shoot, rounds 3–5','Improve ranged AP by 1 within 9" this phase.'],
+  ['Coordinate to Engage',1,'Your Shooting phase','Newly designated Observer','This phase gain +1 BS against its own mark. Markerlight also grants Ignores Cover.'],
+  ['Combat Embarkation',1,'Opponent’s Charge phase','Charged Infantry and a Transport with room for all models','Embark immediately if every model is within 3".','After charge declaration'],
+  ['Photon Grenades',1,'Opponent’s Charge phase','Unengaged Grenades unit targeted by a charge','Charger tests Battle-shock and suffers −1 to charge rolls for the phase.','After targets are chosen'],
+  ['Wall of Mirrors',1,'Opponent’s Fight phase','Unengaged Stealth, Ghostkeel or Commander Shadowsun unit','Transfer to Strategic Reserves.','End of phase']
+ ]],
+ [tau,"Mont'ka",3,'Priority Assets / Take and Hold',[
+  ['Killing Blow','Rounds 1–3: ranged weapons gain Assault. Guided units also gain Lethal Hits with ranged weapons.']
+ ],[
+  ['Coordinated Exploitation',30,'Non-Shaper leader: when the led unit observes, Guided fire at its mark gains Sustained Hits 1 this phase.'],
+  ["Exemplar of the Mont'ka",10,'Non-Shaper leader extends Killing Blow to round 4 for the led unit.'],
+  ['Strategic Conqueror',15,'Before turn one nominate an objective. Friendly faction models there gain +1 OC while the bearer remains in play.'],
+  ['Strike Swiftly',45,'Pre-battle: grant Scouts 6" to up to two units within 6" that lack Scouts.']
+ ],[
+  ['Pinpoint Counter-Offensive',1,'Any phase','Just destroyed non-Kroot unit','For the remaining battle, non-Kroot units may reroll hits against its destroyer.'],
+  ['Aggressive Mobility',1,'Your Movement phase','Unit yet to move','Advance 6" instead of rolling this phase.'],
+  ['Focused Fire',1,'Your Shooting phase','Two units yet to shoot and one enemy, rounds 1–3','Both units can attack only that enemy if eligible. Improve AP by 1 for the phase.','Start of phase'],
+  ['Combat Debarkation',1,'Your Shooting phase','Infantry that disembarked this turn','Reroll wounds against the nearest enemy this phase.'],
+  ['Pulse Onslaught',2,'Your Shooting phase','Non-Kroot Infantry that just shot and a hit enemy excluding Monsters and Vehicles','Enemy suffers −2" Move and −2 to advances and charges through its next turn.'],
+  ['Counterfire Defence Systems',2,'Opponent’s Shooting phase','Unit targeted by enemy fire','Reduce damage of allocated attacks by 1 for the phase.','After target selection']
+ ]],
+ [tau,'Retaliation Cadre',3,'Purge the Foe / Reconnaissance',[
+  ['Bonded Heroes','Battlesuit ranged attacks gain +1 Strength within 12" and also improve AP by 1 within 8".']
+ ],[
+  ['Internal Grenade Racks',20,'Battlesuit gains Grenades. After a Normal move pick one enemy crossed. Roll six dice, each 4+ deals one mortal wound.'],
+  ['Prototype Weapon System',15,'Each time the Battlesuit bearer shoots, choose Lethal Hits or Sustained Hits 1 for its ranged weapons.'],
+  ['Puretide Engram Neurochip',15,'After you target the Battlesuit bearer’s unit with a Stratagem gain 1 CP on a 4+.'],
+  ['Starflare Ignition System',20,'At enemy turn end the unengaged Battlesuit bearer’s unit may enter Strategic Reserves.']
+ ],[
+  ['Fail-safe Detonator',2,'Any phase','Unit of a Battlesuit just destroyed, even if wiped out','Before removal choose 1 or 6 for Deadly Demise. If absent roll per unit within 6": on 4+ inflict D3 mortal wounds.'],
+  ['Stimm Injectors',1,'Opponent’s Shooting phase or Fight phase','Targeted Battlesuit unit','Gain Feel No Pain 6+ for the phase.','After targets are declared'],
+  ['The Shortened Blade',2,'Your Movement phase','Battlesuits arriving by Deep Strike','Deploy beyond 6" horizontally from enemies. No charge this turn.'],
+  ["The Arro'kon Protocol",1,'Your Shooting phase','Battlesuit unit yet to shoot','This phase gain Sustained Hits 1 against 6–10 models or Sustained Hits 2 against 11+.'],
+  ['The Torchstar Gambit',1,'Your Shooting phase','Unengaged flying Battlesuit unit after shooting','May make a Normal move, forfeiting charges this turn.'],
+  ['Grav-inhibitor Field',1,'Opponent’s Charge phase','Battlesuit unit targeted by a declared charge','Charger tests Battle-shock. Roll per charging model: each 6 inflicts one mortal wound.']
+ ]],
+ [tau,'Kroot Hunting Pack',2,'Take and Hold',[
+  ["Hunter's Instincts",'Kroot gain +1 to hit damaged units below starting strength. Also gain +1 to wound below half strength.'],
+  ['Skirmish Fighters','Kroot invulnerable saves: 5+ against shooting, 6+ against melee.']
+ ],[
+  ['Borthrod Gland',15,'Flesh Shaper: led unit scores melee Critical Hits on natural 5+.'],
+  ['Kroothawk Flock',10,'Kroot: unit ignores cover when shooting. Block enemy reinforcement setup within 12" horizontally of bearer.'],
+  ['Nomadic Hunter',20,'Trail Shaper: led unit gains 3" Move and Assault.'],
+  ['Root-carved Weapons',10,'War Shaper weapons gain Precision and Devastating Wounds.']
+ ],[
+  ['Join the Hunt',2,'Any phase','Just destroyed Kroot Infantry or Hounds','Once per battle place a fresh full-strength copy in Strategic Reserves. Do not return attached Characters.'],
+  ['A Trap Well Laid',1,'Your Shooting phase or Fight phase','Kroot unit before shooting or fighting','After attacks mark one enemy hit. Kroot without Battle-shock improve AP by 1 against it this phase.'],
+  ['EMP Grenades',1,'Opponent’s Shooting phase or Fight phase','Kroot Grenades within 8" of a Vehicle selected to attack','Worsen that Vehicle’s BS and WS by 1 for the phase.'],
+  ['The Grisly Feast',1,'Fight phase','Kroot unit that wiped out an enemy this phase','Next enemy Command phase, enemies within 6" test Battle-shock once, at −1 below half strength.'],
+  ['Guerrilla Warriors',1,'Your Movement phase','Kroot unit immediately after falling back','May shoot and charge this turn.'],
+  ['Hidden Hunters',1,'Opponent’s Shooting phase','Kroot unit just targeted','For this phase only models within 18" may shoot the unit.']
+ ]],
+ [tau,'Advanced Acquisition Cadre',1,'Reconnaissance',[
+  ['Expert Fieldcraft','Shooting in your Shooting phase does not break Hidden for Pathfinder Teams and Stealth Battlesuits.']
+ ],[
+  ['Negation Emitters (Upgrade)',15,'Stealth Battlesuits reduce their detection range by 3".'],
+  ['Unmasking Suite (Upgrade)',15,'Ghostkeel, Pathfinder Team or Stealth Battlesuits: before shooting raise one enemy’s detection range by 9" within 24" until this unit finishes firing.']
+ ],[
+  ['Marker Beacon',1,'Your Movement phase','Pathfinder Team or Stealth Battlesuits','Secure one objective this unit controls.','End of phase'],
+  ['Microdrone Support',1,'Your Shooting phase','Pathfinder Team or Stealth Battlesuits starting an action','The action allows shooting.'],
+  ['Autoreactive Camouflage',1,'Opponent’s Shooting phase','Hidden Pathfinder Team or Stealth Battlesuits when targeted','Improve Save by 1.']
+ ]],
+ [tau,'Auxiliary Cadre',1,'Disruption',[
+  ['Integrated Command Structure','No second Auxiliaries detachment. Kroot and Vespid gain Harnessed Alien Instincts. Ghostkeels, Pathfinder Teams and Stealth Battlesuits gain Localised Stealth Projectors.'],
+  ['Harnessed Alien Instincts','In your Shooting phase prey-mark a visible enemy within 24": increase detection range by 3".'],
+  ['Localised Stealth Projectors (Aura)','Kroot and Vespid within 9" may ignore their just-resolved shooting for Hidden status.']
+ ],[
+  ['Student of Kauyon',20,'Kroot Shaper: during formations grant Deep Strike to up to three Kroot Carnivore or Farstalker units.'],
+  ['Admired Leader',20,'Non-Kroot bearer: in your Command phase give a Kroot or Vespid unit within 12" +1 Ld and OC until your next Command phase.']
+ ],[
+  ['Experimental Modifications',1,'Your Shooting phase or Fight phase','Kroot or Vespid selected to attack','Improve Strength and AP by 1.'],
+  ['Alien Expertise',1,'Your Movement phase','Kroot or Vespid finishing an Advance','Remain eligible to charge after this move.'],
+  ['Guided by Unity',1,'Your Shooting phase','Non-Kroot, non-Vespid unit selected to shoot','Gain Lethal Hits when firing at enemies within 9" of friendly Kroot or Vespid.']
+ ]],
+ [tau,'Experimental Prototype Cadre',1,'Priority Assets',[
+  ['Superior Craftsmanship','Battlesuit Character units add 6" to ranged attacks. No second Battlesuit detachment.']
+ ],[
+  ['Thermoneutronic Projector',15,'Formations: one Battlesuit flamer gains +2 S, +1 AP and +1 D.'],
+  ['Plasma Accelerator Rifle',20,'Formations: one Battlesuit plasma rifle gains +2 S, +1 A, +1 AP and +1 D.'],
+  ['Supernova Launcher',15,'Formations: one Battlesuit airbursting fragmentation projector gains +3 S, +1 AP and +1 D.']
+ ],[
+  ['Experimental Ammunition',1,'Your Shooting phase','Battlesuit Character unit chosen to shoot','Choose +1 Strength or gain +1 Strength and +1 AP with Hazardous.']
+ ]]
+);
+
 const detachments={},verificationExpectations={};
 for(const [faction,name,dp,disposition,rs,es,ss] of entries){
  const id=norm(name),binding=id==='pantheon-of-woe';
@@ -160,7 +264,7 @@ function checkRoster(dets,points,meta={}){
  }
  return warnings;
 }
-const manifest={...base.manifest,version:'4.5.1',updated:'2026-12-28',totalDetachments:entries.length,readyDetachments:entries.length,cataloguedDetachments:0,orksDetachments:15,tyranidsDetachments:10,necronsDetachments:12,spaceMarinesDetachments:35};
+const manifest={...base.manifest,version:'4.12.0',updated:'2027-01-02',tauEmpireDetachments:7,totalDetachments:entries.length,readyDetachments:entries.length,cataloguedDetachments:0,orksDetachments:15,tyranidsDetachments:10,necronsDetachments:12,spaceMarinesDetachments:35};
 global.ASTARTES_RULES_LIBRARY=Object.freeze({...base,manifest,detachments,checkRoster,
  factionNotes:Object.fromEntries(Object.entries(notesByFaction).map(([id,rows])=>[id,asNotes(rows)])),
  coreUpdates:asNotes(coreUpdates),balanceNotes:Object.fromEntries(Object.entries(balanceNotes).map(([id,rows])=>[id,asNotes(rows)])),

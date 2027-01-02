@@ -1846,7 +1846,7 @@ function createCard(entry, unit, renderMode='datasheet') {
   const header=clone.querySelector('.card-header');
   const showEmblem=renderMode==='print' ? cleanPrintSettings().emblem!==false : true;
   if(header && showEmblem){
-    const emblem=document.createElement('div'); emblem.className='chapter-emblem'; emblem.setAttribute('aria-label',`${factionNameFor(unit)} emblem`); emblem.innerHTML=forgeLocalEmblem(entry,unit); header.append(emblem);
+    const emblem=document.createElement('div'); emblem.className='chapter-emblem'; emblem.setAttribute('aria-label',`${factionNameFor(unit)} emblem`); emblem.innerHTML=forgeLocalEmblem(entry,unit); if(emblem.innerHTML)header.append(emblem);
   }
   const leaderEntry = entry.leaderId ? state.roster.find(x => x.id === entry.leaderId) : null;
   const leader = leaderEntry ? unitById(leaderEntry.unitId) : null;
@@ -3358,7 +3358,7 @@ function selectedUpgradeIndex(detachments){
   const index=new Map();
   for(const d of detachments){
     const ref=RULES_LIBRARY?.lookupDetachment?.(d.name);
-    if(ref?.faction!=='Necrons')continue;
+    if(!['Necrons',"T'au Empire"].includes(ref?.faction))continue;
     for(const entry of [...(ref.enhancements||[]),...(ref.bindings||[])]){
       const key=upgradeKey(entry.name);
       index.set(key,index.has(key)?null:entry);
@@ -3534,11 +3534,14 @@ function weaponFromGraphProfile(profile,owner,localRules,modelOwner,index){
 function exactDetachmentRulesFromSelection(detachmentInfo){
   const node=detachmentInfo?.node;
   if(!node) return [];
+  const ref=RULES_LIBRARY?.lookupDetachment?.(detachmentInfo.name);
+  const tau=ref?.faction==="T'au Empire";
   const found=[];
   const pushRule=(name,text,sourceType,sourceId='')=>{
     name=String(name||'').trim(); text=String(text||'').trim();
     if(!name||!text) return;
-    found.push({kind:'detachment',name,text,sections:parseDetachmentRuleSections(text),sourceType,sourceId,sourceSelectionId:node.getAttribute('id')||'',sourcePath:selectionPath(node)});
+    const confirmedDetachmentRule=tau && ref.rules.some(r=>RULES_LIBRARY.normalise(r.name)===RULES_LIBRARY.normalise(name));
+    found.push({kind:'detachment',confirmedDetachmentRule,name,text,sections:parseDetachmentRuleSections(text),sourceType,sourceId,sourceSelectionId:node.getAttribute('id')||'',sourcePath:selectionPath(node)});
   };
   // New Recruit normally stores the selected detachment rule directly below the
   // detachment selection. Read only that exact selection so a rule from another
@@ -3546,6 +3549,7 @@ function exactDetachmentRulesFromSelection(detachmentInfo){
   [...node.children].filter(x=>x.localName==='rules').forEach(rules=>{
     [...rules.children].filter(x=>x.localName==='rule').forEach(rule=>{
       const label=rule.getAttribute('name')||detachmentInfo.name;
+      if(tau && /^(assault|lethal hits|sustained hits(?: \d+)?)$/i.test(label.trim()))return;
       let text=textOf(rule,'description');
       if(/^Try Dat Button!$/i.test(label)){
         const rows=[...node.querySelectorAll('profile')].filter(p=>/^Try Dat Button! - D6$/i.test(p.getAttribute('typeName')||''));
@@ -3560,7 +3564,8 @@ function exactDetachmentRulesFromSelection(detachmentInfo){
   [...node.children].filter(x=>x.localName==='profiles').forEach(profiles=>{
     [...profiles.children].filter(x=>x.localName==='profile').forEach(profile=>{
       const type=(profile.getAttribute('typeName')||'').trim();
-      if(!/detachment rule/i.test(type)) return;
+      const tauAbility=tau && type==='Abilities' && ref.rules.some(r=>RULES_LIBRARY.normalise(r.name)===RULES_LIBRARY.normalise(profile.getAttribute('name')));
+      if(!tauAbility && !/detachment rule/i.test(type)) return;
       pushRule(profile.getAttribute('name')||detachmentInfo.name,profileRuleText(profile),'direct-profile',profile.getAttribute('id')||'');
     });
   });

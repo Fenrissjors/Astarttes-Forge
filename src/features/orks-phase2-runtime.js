@@ -24,6 +24,7 @@
   const factionPresentation=()=>global.ASTARTES_FACTION_LIBRARY?.presentationFor?.(activeFaction())||null;
 
   const ruleIsReferenceExplanation=rule=>{
+    if(rule?.confirmedDetachmentRule)return false;
     const name=String(rule?.name||'').trim();
     const text=String(rule?.text||rule?.description||'');
     if(typeof isWeaponKeywordExplanation==='function' && isWeaponKeywordExplanation(name,text)) return true;

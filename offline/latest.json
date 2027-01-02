@@ -1,7 +1,11 @@
 {
   "channel": "offline-beta",
-  "version": "4.11.0",
+  "version": "4.12.0",
   "history": [
+    {
+      "version": "4.12.0",
+      "notes": "T'au Empire: seven detachments, printable rules, selected upgrades and mixed rosters. Re-import the original New Recruit roster."
+    },
     {
       "version": "4.11.0",
       "notes": "Necrons: recognise compact Leader and Support lists and print selected bindings and upgrades with their bearers. Re-import the original New Recruit roster to refresh eligibility and selections."
@@ -71,6 +75,6 @@
       "notes": "New Recruit import fixes and roster point checks."
     }
   ],
-  "size": 239912,
-  "sha256": "888aa75aeec6954b743be247f6f0d46090321b7ad54b469f1c393309a603d9dc"
+  "size": 243554,
+  "sha256": "3a235462eedb0d6214b8bc7ffe6672efffe78c629d0dd5f4c76d00b5785279e4"
 }
