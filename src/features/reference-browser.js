@@ -3,7 +3,7 @@
   const trigger=document.getElementById('browseLibrary');
   if(!trigger)return;
   const library=window.ASTARTES_RULES_LIBRARY;
-  const keys={'Adeptus Astartes':'adeptus-astartes',"T'au Empire":'tau-empire',Orks:'orks' ,Necrons:'necrons',Tyranids:'tyranids'};
+  const keys={'Adeptus Astartes':'adeptus-astartes',"T'au Empire":'tau-empire','Leagues of Votann':'leagues-of-votann',Orks:'orks' ,Necrons:'necrons',Tyranids:'tyranids'};
   const cards=library.listDetachments();
   const dialog=document.createElement('dialog');
   dialog.id='af-catalogue';
@@ -27,7 +27,7 @@
       const lines=items.filter(x=>all||matches([x.name,x.text,x.phase,x.target,x.effect].join(' '))).map(x=>{
         const cost=Number.isFinite(x.cp)?x.cp+' CP':Number.isFinite(x.points)?x.points+' pts':'';
         const text=x.kind==='stratagem'?[x.when,x.target,x.effect].filter(Boolean).join(' · '):x.text;
-        const body=x.kind==='army' && typeof formatArmyRuleText==='function'
+        const body=(x.kind==='army'||(x.kind==='detachment'&&text.startsWith('- **'))) && typeof formatArmyRuleText==='function'
           ?formatArmyRuleText(text):'<p>'+esc(text)+'</p>';
         return '<article><b>' +esc(x.name)+'</b><strong>'+esc(cost)+'</strong>'+body+'</article>';
       });

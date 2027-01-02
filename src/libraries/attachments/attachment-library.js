@@ -27,6 +27,8 @@
       // Parse explicit host lists from compact New Recruit ability profiles.
       // Avoid interpreting unrelated Select or Target instructions as hosts.
       const clean=source.replace(/\*{2}|\^{2}/g,'');
+      const restricted=clean.match(/Restriction:[ \t]*([^\n]+)\n\s*-\s*Result:\s*Leader attachment allowed to these only/i);
+      if(restricted)return parseDescription('This model can be attached to the following units: '+restricted[1]);
       const hosts=clean.match(/may join one of:[ \t]*\n((?:[ \t]+[-•][ \t]+[^\n]+(?:\n|$))+)/i);
       if(hosts)return parseDescription('This model can be attached to the following units:\n'+hosts[1]);
       for(const row of clean.split('\n')){

@@ -78,7 +78,32 @@ if(process.argv[4]==='datasheets'){
    assert.equal(entry(to)[role==='Supporting'?'supportId':'leaderId'],entry(from).id);
  }
  assert.equal(cx.invalidAttachmentEntries().length,0);
- const tau=!!expected.detachments;
+ const votann=expected.votann;
+ const tau=!!expected.detachments&&!votann;
+ if(votann){
+   assert(r.catalogue.includes('Leagues of Votann'));
+   assert.deepEqual(r.detachmentsData.map(d=>d.name),expected.detachments);
+   assert.deepEqual(r.units.map(u=>u.points),expected.unitcosts);
+   assert.equal(r.sourceInspection.warnings.length,0);
+   assert.equal(refs['army-rules'][0].title,'Prioritised Efficiency');
+   assert(!JSON.stringify(refs['army-rules']).includes('Quake Supervisor'));
+   for(const det of r.detachmentsData){
+     for(const card of det.stratagems)assert(['any','shooting','movement','fight','charge'].some(phase=>cx.stratagemPhaseMatches(card,phase)),card.name);
+   }
+   if(i===10){
+     const kahl=r.units.find(u=>u.name==='Kâhl');
+     assert.deepEqual(r.units.filter(u=>cx.canLeaderJoin(kahl,u)).map(u=>u.name),['Hearthkyn Warriors','Hearthkyn Warriors','Einhyr Hearthguard','Einhyr Hearthguard','Einhyr Hearthguard']);
+   }
+   const lib=cx.ASTARTES_RULES_LIBRARY;
+   const models=lib.listDetachments().filter(d=>d.faction==='Leagues of Votann');
+   assert.equal(models.length,10);
+   assert.equal(lib.lookupDetachment('Delve Assault Shift').name,'Dêlve Assault Shift');
+   assert.equal(lib.lookupDetachment('Needgaard Oathband').name,'Needgaârd Oathband');
+   assert.equal(models.flatMap(d=>d.enhancements).length,34);
+   assert.equal(refs['detachment-stratagems'].length,[3,6,6,6,3,6,6,6,6,3,9][i]);
+   assert.equal(refs['army-rules'].length,1+expected.detachments.length);
+   if(i===10)assert.deepEqual(r.units.flatMap(u=>u.selectedEnhancements.map(e=>[u.name,e.name,e.points])),[['Einhyr Champion','Quake Supervisor',20]]);
+ }
  if(tau){
    assert(r.catalogue.includes("T'au Empire"));
    assert.deepEqual(r.detachmentsData.map(d=>d.name),expected.detachments);
@@ -94,12 +119,12 @@ if(process.argv[4]==='datasheets'){
    if(i===7)assert.deepEqual(r.units.flatMap(u=>u.selectedEnhancements.map(e=>[u.name,e.name,e.points])),[['Cadre Fireblade','Admired Leader',20],['Kroot Lone-spear','Solid-image Projection Unit',20]]);
    assert.equal(refs['detachment-stratagems'].length,[3,3,1,6,6,6,6,9][i]);
  }
- const frame=tau?null:['black-templars','blood-angels','dark-angels','imperial-fists',null,'orks','space-wolves','tyranids','ultramarines'][i];
+ const frame=tau||votann?null:['black-templars','blood-angels','dark-angels','imperial-fists',null,'orks','space-wolves','tyranids','ultramarines'][i];
  for(const entry of r.entries)assert.strictEqual(cx.forgeFrameFor(entry,r.units[r.entries.indexOf(entry)])?.key??null,frame,r.catalogue);
  assert(!('enhancements' in refs));
  assert(!elements['#referenceRules'].innerHTML.includes('enhancement-rule'));
  const emblem=cx.forgeLocalEmblem(r.entries[0],r.units[0]);
- if(tau)assert.equal(emblem,"");else assert(emblem.includes('data:image/svg+xml')&&emblem.includes('alt="'+(frame||'necrons').replace(/-/g,' ')+'"'));
+ if(tau||votann)assert.equal(emblem,"");else assert(emblem.includes('data:image/svg+xml')&&emblem.includes('alt="'+(frame||'necrons').replace(/-/g,' ')+'"'));
  const parts=[];
  for(const entry of r.entries){
    if(r.entries.some(x=>x.leaderId===entry.id||x.supportId===entry.id))continue;

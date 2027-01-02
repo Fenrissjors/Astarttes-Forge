@@ -3358,7 +3358,7 @@ function selectedUpgradeIndex(detachments){
   const index=new Map();
   for(const d of detachments){
     const ref=RULES_LIBRARY?.lookupDetachment?.(d.name);
-    if(!['Necrons',"T'au Empire"].includes(ref?.faction))continue;
+    if(!['Necrons',"T'au Empire",'Leagues of Votann'].includes(ref?.faction))continue;
     for(const entry of [...(ref.enhancements||[]),...(ref.bindings||[])]){
       const key=upgradeKey(entry.name);
       index.set(key,index.has(key)?null:entry);
