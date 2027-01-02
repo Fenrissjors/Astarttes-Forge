@@ -32,6 +32,36 @@ if(process.argv[4]==='datasheets'){
  const refs=book.references(data);
  assert.equal(refs['core-stratagems'].length,vm.runInContext('coreStratagems.length',cx));
  assert.equal(refs['detachment-stratagems'].length,r.detachmentsData.reduce((n,d)=>n+d.stratagems.length,0));
+ if(r.catalogue.includes('Necrons')){
+   const hosts=name=>r.units.filter(u=>cx.canLeaderJoin(r.units.find(x=>x.name===name),u)).map(u=>u.name);
+   for(const name of ['Imotekh the Stormlord','Trazyn the Infinite'])assert.deepEqual(hosts(name),['Immortals','Necron Warriors','Necron Warriors']);
+   assert.deepEqual(hosts('Lokhust Lord'),['Lokhust Destroyers','Lokhust Heavy Destroyers','Lokhust Heavy Destroyers']);
+   assert.deepEqual(hosts('Skorpekh Lord'),[]);
+   assert.equal(refs['detachment-stratagems'].length,9);
+   assert.deepEqual(r.detachmentsData.map(d=>d.name),['Pantheon of Woe','Skyshroud Spearhead']);
+   const library=cx.ASTARTES_RULES_LIBRARY;
+   const models=Object.values(library.detachments).filter(d=>d.faction==='Necrons'&&!d.legacy);
+   const index=cx.selectedUpgradeIndex(models);
+   assert.equal(index.size,42);
+   // Probe every card without equipping it on the real roster. No Enhancements cost counter.
+   const graph=structuredClone(r.importGraph.sourceGraph);
+   const owner=graph.selections.find(s=>s.id===r.units[0].sourceSelectionId);
+   for(const [i,ref] of [...index.values()].entries()){
+     const id='probe-'+i;
+     owner.childIds.push(id);
+     graph.selections.push({id,topId:owner.id,parentId:owner.id,childIds:[],path:[owner.name,ref.name],type:'upgrade',name:ref.name,costs:[]});
+     graph.costs.push({ownerSelectionId:id,name:'pts',value:i+1});
+   }
+   const test=cx.normalizeArmyFromSourceGraph(graph,'test',index);
+   const chosen=test.units[0].selectedEnhancements;
+   assert.equal(chosen.length,42);
+   assert.equal(chosen.filter(x=>x.kind==='binding').length,4);
+   assert.equal(test.units[0].points,r.units[0].points+903);
+   assert.equal(test.units[1].selectedEnhancements.length,0);
+   assert.equal(cx.normalizeArmyFromSourceGraph(graph,'test',cx.selectedUpgradeIndex([{name:'Pantheon of Woe'}])).units[0].selectedEnhancements.length,4);
+   assert.equal(cx.normalizeArmyFromSourceGraph(graph,'test',new Map()).units[0].selectedEnhancements.length,0);
+   assert.equal(r.units[0].selectedEnhancements.length,0);
+ }
  const sheets=['cover','contents','overview','datasheets','datasheets','keywords'].map((key,id)=>({key,id}));
  const numbered=book.number(sheets,new Set([2,3]));
  assert.equal(numbered.total,4);assert(!numbered.sections.has('overview'));assert.equal(numbered.sections.get('datasheets'),3);

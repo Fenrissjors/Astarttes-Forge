@@ -1,7 +1,11 @@
 {
   "channel": "offline-beta",
-  "version": "4.10.3",
+  "version": "4.11.0",
   "history": [
+    {
+      "version": "4.11.0",
+      "notes": "Necrons: recognise compact Leader and Support lists and print selected bindings and upgrades with their bearers. Re-import the original New Recruit roster to refresh eligibility and selections."
+    },
     {
       "version": "4.10.3",
       "notes": "Print Preview automatically fits the full sheet. Removed the preview size selector. Printed size, artwork and emblems are unchanged."
@@ -67,6 +71,6 @@
       "notes": "New Recruit import fixes and roster point checks."
     }
   ],
-  "size": 239320,
-  "sha256": "d54dfa4ca3423f819e4d89d7b6f76fc122e4a482e95d739a27ea7c57404f8a3c"
+  "size": 239912,
+  "sha256": "888aa75aeec6954b743be247f6f0d46090321b7ad54b469f1c393309a603d9dc"
 }

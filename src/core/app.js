@@ -209,7 +209,7 @@ function mergeDetachmentLibrary(detachmentData={}) {
     rules: importedRules.length ? importedRules : (libraryEntry.rules||[]),
     stratagems: mergedStrats,
     // Preserve full reference metadata separately from selected roster upgrades.
-    enhancements: (libraryEntry.enhancements||[]).length ? (libraryEntry.enhancements||[]) : importedEnh,
+    enhancements: libraryEntry.enhancements||importedEnh,
     selectedEnhancements: importedEnh,
     referenceSource:`Rules Library ${RULES_LIBRARY.manifest.version}`,
     libraryStatus:libraryEntry.status,
@@ -869,7 +869,7 @@ function renderRoster() {
       const supportError=isSupportUnit(unit)&&!linkedHost;
       const article=document.createElement('article'); article.className=`roster-unit compact-unit ${linkedHost?'leader-linked':''} ${supportError?'support-attachment-error':''}`;
       const status=linkedHost?`<span class="link-status linked">Attached to ${escapeHtml(unitById(linkedHost.unitId).name)}</span>`:supportError?'<span class="link-status error">Support must be attached to a bodyguard unit</span>':unit.leader?'<span class="link-status available">May deploy independently or attach to a unit</span>':`${entry.leaderId?`<span class="link-status linked">Leader: ${escapeHtml(unitById(state.roster.find(x=>x.id===entry.leaderId)?.unitId)?.name||'')}</span>`:''}${entry.supportId?`<span class="link-status linked">Support: ${escapeHtml(unitById(state.roster.find(x=>x.id===entry.supportId)?.unitId)?.name||'')}</span>`:''}`;
-      const enhancementMarkup=(unit.selectedEnhancements||[]).length ? `<div class="forge-enhancements">${unit.selectedEnhancements.map(e=>`<span class="enhancement-chip">Enhancement: ${escapeHtml(e.name||e)}</span>`).join('')}</div>` : '';
+      const enhancementMarkup=(unit.selectedEnhancements||[]).length ? `<div class="forge-enhancements">${unit.selectedEnhancements.map(e=>`<span class="enhancement-chip">${e.kind==='binding'?'Binding':e.kind==='upgrade'?'Upgrade':'Enhancement'}: ${escapeHtml(e.name||e)}</span>`).join('')}</div>` : '';
       article.innerHTML=`<div class="roster-unit-header"><div><h3>${escapeHtml(unit.name)}</h3><div class="meta">${escapeHtml(unit.size)} · ${unit.points} pts</div>${enhancementMarkup}${status}</div><button class="small-button remove">Remove</button></div><div class="config-grid compact-config">
       ${!unit.leader && !unit.support?`${validLeaders.length?`<label>Attached Leader<select class="leader-select"><option value="">None</option>${validLeaders.map(l=>{const lu=unitById(l.unitId);const enh=allEnhancements().find(e=>e.id===l.enhancementId)||(lu?.selectedEnhancements||[])[0];const enhName=enh?.name||enh||'';return `<option value="${l.id}" ${entry.leaderId===l.id?'selected':''}>${escapeHtml(lu.name)}${enhName?` — ${escapeHtml(enhName)}`:''}</option>`;}).join('')}</select></label>`:''}${validSupports.length?`<label>Attached Support<select class="support-select"><option value="">None</option>${validSupports.map(l=>`<option value="${l.id}" ${entry.supportId===l.id?'selected':''}>${escapeHtml(unitById(l.unitId).name)}</option>`).join('')}</select></label>`:''}`:''}
       </div>`;
@@ -1114,7 +1114,7 @@ function selectedUpgradePanels(unit){
       .map(a=>stripDescriptionLabel(a.text)).filter(Boolean);
     const ref=allDetachments().flatMap(d=>d.selectedEnhancements||[]).find(x=>x.sourceSelectionId===e.sourceSelectionId);
     const text=[...new Set(descriptions)].join('\n')||e.text||ref?.text||'Description unavailable in this export.';
-    const kind=/upgrade/i.test(e.name)?'Upgrade':'Enhancement';
+    const kind=e.kind==='binding'||ref?.kind==='binding'?'Binding':/upgrade/i.test(e.name)||e.kind==='upgrade'?'Upgrade':'Enhancement';
     return '<div class="card-section selected-upgrade"><h4>'+kind+' · '+escapeHtml(e.name)+'</h4>'+
       '<div class="ability-group"><span class="profile-upgrade">'+escapeHtml(unit.name)+' · '+Number(e.points||0)+' pts</span>'+
       formatArmyRuleText(text,true)+'</div></div>';
@@ -3349,7 +3349,24 @@ function resolveEligibleHostIds(names=[], units=[]) {
   return (units||[]).filter(host=>!isCharacterUnit(host)&&!isSupportUnit(host) && names.some(name=>window.ATTACHMENT_LIBRARY?.matches(name,host.name))).map(host=>host.id);
 }
 
-function normalizeArmyFromSourceGraph(sourceGraph, sourceName='roster.ros') {
+// Library entries describe possible upgrades. Only an actual selection under
+// a roster unit can activate one, even when it has no Enhancements counter.
+function upgradeKey(name){
+  return slug(String(name||'').replace(/\s*\((?:upgrade|binding|aura)\)\s*/gi,' ').trim());
+}
+function selectedUpgradeIndex(detachments){
+  const index=new Map();
+  for(const d of detachments){
+    const ref=RULES_LIBRARY?.lookupDetachment?.(d.name);
+    if(ref?.faction!=='Necrons')continue;
+    for(const entry of [...(ref.enhancements||[]),...(ref.bindings||[])]){
+      const key=upgradeKey(entry.name);
+      index.set(key,index.has(key)?null:entry);
+    }
+  }
+  return index;
+}
+function normalizeArmyFromSourceGraph(sourceGraph, sourceName='roster.ros',upgradeIndex=new Map()) {
   const selectionById=new Map(sourceGraph.selections.map(x=>[x.id,x]));
   const profilesByOwner=new Map(); const rulesByOwner=new Map(); const categoriesByOwner=new Map(); const costsByOwner=new Map();
   const push=(map,key,value)=>{if(!map.has(key))map.set(key,[]);map.get(key).push(value);};
@@ -3427,11 +3444,14 @@ function normalizeArmyFromSourceGraph(sourceGraph, sourceName='roster.ros') {
 
     const selectedEnhancements=ownedSelections.filter(sel=>{
       const ownerCosts=costsByOwner.get(sel.id)||[];
-      return ownerCosts.some(c=>/^enhancements?$/i.test(c.name) && Number(c.value)>0);
+      if(ownerCosts.some(c=>/^enhancements?$/i.test(c.name) && Number(c.value)>0))return true;
+      return sel.id!==root.id && sel.type==='upgrade' && !!upgradeIndex.get(upgradeKey(sel.name));
     }).map(sel=>{
       const modelOwner=nearestModel(sel,root);
+      const ref=upgradeIndex.get(upgradeKey(sel.name));
+      const kind=ref?.kind==='binding'?'binding':/\(upgrade\)/i.test(ref?.name||sel.name)?'upgrade':'enhancement';
       return {
-        name:sel.name,sourceSelectionId:sel.id,sourcePath:[...(sel.path||[])],
+        kind,name:sel.name,sourceSelectionId:sel.id,sourcePath:[...(sel.path||[])],
         ownerModelSourceSelectionId:modelOwner?.id||root.id,ownerModelName:modelOwner?.name||root.name,
         points:(costsByOwner.get(sel.id)||[]).filter(c=>isArmyPointCost(c.name)).reduce((sum,c)=>sum+c.value,0)
       };
@@ -3439,7 +3459,7 @@ function normalizeArmyFromSourceGraph(sourceGraph, sourceName='roster.ros') {
     const directRootPts=(costsByOwner.get(root.id)||[]).filter(c=>isArmyPointCost(c.name)).reduce((sum,c)=>sum+c.value,0);
     const enhancementPts=ownedSelections.filter(s=>s.id!==root.id).filter(s=>{
       const ownerCosts=costsByOwner.get(s.id)||[];
-      return ownerCosts.some(c=>/^enhancements?$/i.test(c.name)) || s.path.some(x=>/enhancement/i.test(x));
+      return selectedEnhancements.some(e=>e.sourceSelectionId===s.id) || ownerCosts.some(c=>/^enhancements?$/i.test(c.name)) || s.path.some(x=>/enhancement/i.test(x));
     }).flatMap(s=>(costsByOwner.get(s.id)||[]).filter(c=>isArmyPointCost(c.name))).reduce((sum,c)=>sum+c.value,0);
     const fallbackPts=sourceGraph.costs.filter(c=>ownedIds.has(c.ownerSelectionId)&&isArmyPointCost(c.name)).reduce((sum,c)=>sum+c.value,0);
     // New Recruit prices each selection once, including upgrades with their own cost.
@@ -3616,7 +3636,8 @@ function parseRosterXml(xmlText, sourceName='roster.ros') {
   const roster=doc.querySelector('roster'); if(!roster) throw new Error('No New Recruit/BattleScribe roster was found.');
   const name=roster.getAttribute('name')||sourceName.replace(/\.[^.]+$/,'');
   const sourceGraph=buildLosslessRosterSourceGraph(doc);
-  const normalized=normalizeArmyFromSourceGraph(sourceGraph,sourceName);
+  const detachmentInfos=detectImportedDetachments(doc);
+  const normalized=normalizeArmyFromSourceGraph(sourceGraph,sourceName,selectedUpgradeIndex(detachmentInfos));
   const sourceMeta=EDITION_SCHEMA_LIBRARY?.rosterMetadata?.(doc) || {};
   const sourceInspection=EDITION_SCHEMA_LIBRARY?.analyse?.(sourceMeta,sourceGraph,normalized) || {meta:sourceMeta,edition:{schemaId:'unknown',label:sourceMeta.gameSystemName||'Unknown',compatible:false},warnings:['Edition Schema Library unavailable.']};
   if(!normalized.units.length) throw new Error('No recognisable units were found in this roster.');
@@ -3634,7 +3655,6 @@ function parseRosterXml(xmlText, sourceName='roster.ros') {
   }
   const restoredLeaders=restoreAttachmentLinks(sourceGraph,normalized,importWarnings,'Leading');
   const restoredSupports=restoreAttachmentLinks(sourceGraph,normalized,importWarnings,'Supporting');
-  const detachmentInfos=detectImportedDetachments(doc);
   const detachmentInfo=detachmentInfos[0]||{id:'imported-detachment',name:'Imported Detachment',node:null,dp:0};
   let uniqueRules=dedupeBy(detachmentInfos.flatMap(info=>collectImportedRules(doc,info)),r=>`${r.kind}|${String(r.name).toLowerCase()}|${r.text}`);
   const legacyGraph=buildImportGraph(doc,detachmentInfo);
@@ -3690,9 +3710,10 @@ function parseRosterXml(xmlText, sourceName='roster.ros') {
     if(merged.enhancements?.length||merged.bindings?.length||detachmentInfos.length===1){
       merged.selectedEnhancements=[...(merged.selectedEnhancements||[])];
       // Roster points already include these upgrades. Never equip the reference list.
-      const selected=sourceGraph.selections.filter(s=>s.costs.some(c=>/^enhancements$/i.test(c.name)&&c.value>0));
+      const equipped=new Set(normalized.units.flatMap(u=>u.selectedEnhancements.map(e=>e.sourceSelectionId)));
+      const selected=sourceGraph.selections.filter(s=>equipped.has(s.id));
       for(const item of selected){
-        const matchUpgrade=name=>RULES_LIBRARY.normalise(name.replace(/\s*\(?upgrade\)?$/i,''));
+        const matchUpgrade=upgradeKey;
         const ref=[...(merged.enhancements||[]),...(merged.bindings||[])].find(e=>matchUpgrade(e.name)===matchUpgrade(item.name));
         if(!ref && detachmentInfos.length>1)continue;
         merged.selectedEnhancements=merged.selectedEnhancements.filter(e=>slug(e.name)!==slug(item.name)||e.sourceSelectionId);
@@ -3700,7 +3721,7 @@ function parseRosterXml(xmlText, sourceName='roster.ros') {
         merged.selectedEnhancements.push({...ref,name:item.name,sourceSelectionId:item.id,
           bearer:sourceGraph.selections.find(s=>s.id===item.topId)?.name,
           text:source?.characteristics.map(c=>c.value).join(' ')||ref?.text||'',
-          points:item.costs.find(c=>c.name==='pts')?.value??ref?.points??0});
+          points:item.costs.filter(c=>isArmyPointCost(c.name)).reduce((sum,c)=>sum+c.value,0)});
       }
     }
     return {...merged,dp:info.dp||merged.dp||0,detachmentRuleSource:raw.detachmentRuleSource};

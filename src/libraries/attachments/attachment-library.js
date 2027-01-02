@@ -24,11 +24,16 @@
     const marker=/this model can be attached to the following units\s*:/i;
     const match=marker.exec(source);
     if(!match){
-      // Some New Recruit profiles put eligible hosts on one labelled line.
-      const line=source.split('\n').find(row=>/(?:support:\s*can join|leader of|attachable to|attach target \(optional\):)/i.test(row.replace(/\*/g,'')));
-      if(!line)return [];
-      const names=line.replace(/\*{2}|\^{2}/g,'').replace(/^.*?(?:support:\s*can join|leader of|attachable to|attach target \(optional\):)\s*/i,'').replace(/\s+units only[.]?$/i,'').trim();
-      return names?parseDescription('This model can be attached to the following units: '+names):[];
+      // Parse explicit host lists from compact New Recruit ability profiles.
+      // Avoid interpreting unrelated Select or Target instructions as hosts.
+      const clean=source.replace(/\*{2}|\^{2}/g,'');
+      for(const row of clean.split('\n')){
+        const select=row.match(/\bselect:\s*(?:an?\s+)?(.+?)\s+(?:units? to join|\(attachment\))\.?\s*$/i);
+        const labelled=row.match(/(?:support:\s*can join|leader of|attachable to|attach target \(optional\):|attachment is possible solely onto|attaches to:|can only lead one of:|may only join:|host among\s*→|may join any (?:one )?of these(?: \(listed in reverse order\))?:)\s*(.+)$/i);
+        const names=(select?.[1]||labelled?.[1]||'').replace(/\s+units only[.]?$/i,'').replace(/\.$/,'').trim();
+        if(names)return parseDescription('This model can be attached to the following units: '+names);
+      }
+      return [];
     }
     const tail=source.slice(match.index+match[0].length);
     const out=[];
@@ -45,9 +50,11 @@
       for(let i=0;i<=line.length;i++){
         if(line[i]==='(') depth++;
         if(line[i]===')' && depth) depth--;
-        if(i===line.length || (line[i]===',' && !depth)){
+        const joiner=depth?null:line.slice(i).match(/^\s+(?:or|\/)\s+/i);
+        if(i===line.length || (line[i]===',' && !depth) || joiner){
           const name=line.slice(start,i).replace(/^[\s■•▪◼◆●➤►*-]+/,'').trim();
           if(canonical(name)) out.push(name);
+          if(joiner)i+=joiner[0].length-1;
           start=i+1;
         }
       }
@@ -57,5 +64,5 @@
   function matches(eligibleName, unitName){
     return canonical(eligibleName)===canonical(unitName);
   }
-  global.ATTACHMENT_LIBRARY=Object.freeze({version:'2.5.0-attachment-profiles',normalize,canonical,parseDescription,matches});
+  global.ATTACHMENT_LIBRARY=Object.freeze({version:'4.11.0-attachment-profiles',normalize,canonical,parseDescription,matches});
 })(window);
