@@ -1,5 +1,9 @@
 [
   {
+    "version":"4.10.3",
+    "notes":"Print Preview automatically fits the full sheet. Removed the preview size selector. Printed size, artwork and emblems are unchanged."
+  },
+  {
     "version":"4.10.2",
     "notes":"Datasheets use labelled ability text and separate imported enhancements on their bearers. Clean cards include offline emblems. Preview fits full A4 and A5 pages or their width."
   },

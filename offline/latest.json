@@ -1,7 +1,11 @@
 {
   "channel": "offline-beta",
-  "version": "4.10.2",
+  "version": "4.10.3",
   "history": [
+    {
+      "version": "4.10.3",
+      "notes": "Print Preview automatically fits the full sheet. Removed the preview size selector. Printed size, artwork and emblems are unchanged."
+    },
     {
       "version": "4.10.2",
       "notes": "Datasheets use labelled ability text and separate imported enhancements on their bearers. Clean cards include offline emblems. Preview fits full A4 and A5 pages or their width."
@@ -63,6 +67,6 @@
       "notes": "New Recruit import fixes and roster point checks."
     }
   ],
-  "size": 239410,
-  "sha256": "9e8d2a67d4863a3bbdfeb03bf5ed9505112fd8980b96f0c65ad6e070900211cb"
+  "size": 239320,
+  "sha256": "d54dfa4ca3423f819e4d89d7b6f76fc122e4a482e95d739a27ea7c57404f8a3c"
 }

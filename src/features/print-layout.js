@@ -305,7 +305,6 @@ function forgeRenderGallery(keepReport=false){
       shell.className='true-print-preview-shell';
       shell.append(card);preview.append(shell);return shell;
     });
-    const zoom=document.getElementById('afPreviewSize');
     let lastWidth=0,lastHeight=0;
     const resize=()=>{
       if(!preview.clientWidth||(lastWidth===preview.clientWidth&&lastHeight===window.innerHeight))return;
@@ -315,14 +314,13 @@ function forgeRenderGallery(keepReport=false){
       const heightLimit=parseFloat(style.maxHeight)-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom);
       shells.forEach((shell,i)=>{
         const card=cards[i];
-        const scale=forgePreviewScale(card.offsetWidth,card.offsetHeight,available,zoom.value==='width'?0:heightLimit);
+        const scale=forgePreviewScale(card.offsetWidth,card.offsetHeight,available,heightLimit);
         shell.style.width=Math.ceil(card.offsetWidth*scale)+'px';
         shell.style.height=Math.ceil(card.offsetHeight*scale)+'px';
         card.style.transform='scale('+scale+')';
         card.style.transformOrigin='top left';
       });
     };
-    zoom.onchange=()=>{lastWidth=0;preview.scrollTop=0;resize()};
     resize();
     if(typeof ResizeObserver==='function'){
       forgePreviewObserver=new ResizeObserver(resize);forgePreviewObserver.observe(preview);

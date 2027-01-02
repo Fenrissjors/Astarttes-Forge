@@ -4,7 +4,15 @@
 
 Astartes Forge is a print companion. Prioritise roster import, accurate rules, readable datasheets, artwork, print preview and PDF army packs. Keep live match tracking, round counters and command point management out of the app.
 
-## Current milestone — v4.1 Multifaction Production
+## Current priority — complete Necrons
+
+1. Finish Necron roster import, rules coverage, attachment checks, printable datasheets and Army Pack tests before starting another faction.
+2. Add the remaining factions using the shared import and clean A4/A5 print layouts. New artwork is not required for faction support.
+3. After faction coverage is complete, review all frames together against a common standard and reintroduce the revised frames gradually. Preserve existing frames and emblems until replacements are ready. Defer emblem redesign.
+
+Keep the approved ability labels and imported enhancements on their bearers. Preview the full page automatically.
+
+## Previous milestone — v4.1 Multifaction Production
 
 Astartes Forge has now proven its shared import, keyword, datasheet, rules, theme, artwork and print architecture across three substantially different factions:
 
@@ -43,9 +51,7 @@ For each new faction, use the same completion standard:
 6. Faction Rules Library only where reference data is missing from the roster export.
 7. Faction default palette while preserving the neutral app UI.
 8. Clean A4 and A5 print validation.
-9. Optional production A4 artwork frame using the shared geometry contract and validated-profile gating.
-10. Faction emblem routing where appropriate.
-11. Batch/stress validation before merge to `main`.
+9. Batch/stress validation before merge to `main`.
 
 ## Architecture priorities
 
@@ -57,7 +63,7 @@ For each new faction, use the same completion standard:
 - Keep artwork access contract-driven: only production-validated profiles may enter the adaptive artwork renderer.
 - Preserve exact source-integrity and schema diagnostics as more unusual factions/profile types are introduced.
 
-## Visual system priorities
+## Deferred visual system priorities
 
 - Reuse the locked 2480×3508 artwork production pipeline for future factions.
 - Keep A5 artwork-free unless a future design decision explicitly changes that rule.
