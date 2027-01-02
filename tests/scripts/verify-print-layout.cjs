@@ -97,3 +97,16 @@ for(const [half,art] of [[true,null],[false,null],[false,{key:'space-wolves',nam
  }
  console.log('PASS simulated',half?'A5':art?'A4 artwork':'A4',cases.length,'datasheets,',extra,'continuations');
 }
+for(const available of [278,520,760,794,960,1280]){
+ for(const h of [561,1123])for(const limit of [0,450,780,1300]){
+  const scale=sandbox.forgePreviewScale(794,h,available,limit);
+  assert(scale>0&&scale<=1);
+  assert(Math.ceil(794*scale)<=available);
+  if(limit)assert(Math.ceil(h*scale)<=limit);
+ }
+}
+vm.runInContext(fs.readFileSync('src/features/print-emblems.js','utf8'),sandbox);
+const emblems=vm.runInContext("['generic-astartes','space-wolves','black-templars','blood-angels','dark-angels','ultramarines','imperial-fists','iron-hands','salamanders','white-scars','raven-guard','deathwatch','necrons','tyranids','orks'].map(forgeInsignia)",sandbox);
+assert.equal(new Set(emblems).size,15);
+for(const img of emblems)assert(decodeURIComponent(img).endsWith('</svg>'));
+console.log('PASS 48 preview dimensions and 15 distinct local emblems');

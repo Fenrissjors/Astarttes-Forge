@@ -571,7 +571,7 @@ function runFullTestSuite(){
   results.push(testResult('contrast','Theme contrast',theme.primaryContrast>=4.5&&theme.accentContrast>=4.5&&theme.paperContrast>=4.5,`primary ${theme.primaryContrast.toFixed(1)} · accent ${theme.accentContrast.toFixed(1)} · paper ${theme.paperContrast.toFixed(1)}`,'Theme'));
   let packOk=false,packDetail='';
   try{
-    const sheets=forgeMeasureStage(stage=>ForgeBook.compose(stage,printableEntries(),new Set(['cover','contents','overview','army-rules','enhancements','keywords','core-stratagems','detachment-stratagems','datasheets'])));
+    const sheets=forgeMeasureStage(stage=>ForgeBook.compose(stage,printableEntries(),new Set(['cover','contents','overview','army-rules','keywords','core-stratagems','detachment-stratagems','datasheets'])));
     packOk=['cover','overview','datasheets'].every(key=>sheets.some(p=>p.key===key));
     packDetail=sheets.length+' A4 sheets generated';
   }catch(err){packDetail=err.message}
@@ -1106,13 +1106,25 @@ function shouldShowGroupedModelLabel({groupModel='',heading='',suppressModelLabe
   return !(modelKey && headingKey && modelKey===headingKey);
 }
 
+// Only a selection on the imported bearer can create a datasheet upgrade.
+function selectedUpgradePanels(unit){
+  if(!unit)return '';
+  return (unit.selectedEnhancements||[]).filter(e=>e.sourceSelectionId).map(e=>{
+    const descriptions=(unit.structuredAbilities||[]).filter(a=>a.sourceSelectionId===e.sourceSelectionId)
+      .map(a=>stripDescriptionLabel(a.text)).filter(Boolean);
+    const ref=allDetachments().flatMap(d=>d.selectedEnhancements||[]).find(x=>x.sourceSelectionId===e.sourceSelectionId);
+    const text=[...new Set(descriptions)].join('\n')||e.text||ref?.text||'Description unavailable in this export.';
+    const kind=/upgrade/i.test(e.name)?'Upgrade':'Enhancement';
+    return '<div class="card-section selected-upgrade"><h4>'+kind+' · '+escapeHtml(e.name)+'</h4>'+
+      '<div class="ability-group"><span class="profile-upgrade">'+escapeHtml(unit.name)+' · '+Number(e.points||0)+' pts</span>'+
+      formatArmyRuleText(text,true)+'</div></div>';
+  }).join('');
+}
+
 function abilitiesSection(unit, heading, suppressModelLabels=false) {
-  const selected=new Map((unit.selectedEnhancements||[]).map(e=>[e.sourceSelectionId,e]));
-  const upgrades=new Map();
-  for(const a of unit.structuredAbilities||[]){
-    const e=selected.get(a.sourceSelectionId);
-    if(e)upgrades.set(a.model+'\n'+a.name+': '+a.text,e);
-  }
+  const selected=new Set((unit.selectedEnhancements||[]).map(e=>e.sourceSelectionId).filter(Boolean));
+  const upgrades=new Set((unit.structuredAbilities||[]).filter(a=>selected.has(a.sourceSelectionId))
+    .map(a=>a.model+'\n'+(a.name+': '+a.text).trim()));
   const groups = (unit.modelAbilities?.length ? unit.modelAbilities : [{model:unit.name, abilities:unit.abilities || []}])
     .map(group => ({
       model: group.model,
@@ -1132,16 +1144,15 @@ function abilitiesSection(unit, heading, suppressModelLabels=false) {
           if (/^support$/i.test(name.trim()) || /^anti\s*-\s*/i.test(name.trim())) return null;
           const cleanName=name.trim();
           const cleanText=stripDescriptionLabel(String(text || cleanName).trim());
-          return {name: cleanName, text: cleanText, upgrade:upgrades.get(group.model+'\n'+raw)};
+          if(upgrades.has(group.model+'\n'+raw))return null;
+          return {name:cleanName,text:cleanText};
         }).filter(a => a && a.text && !/\bclose[\s-]+quarters\b/i.test(`${a.name} ${a.text}`) && !/^support$/i.test(a.name) && !/^anti\s*-\s*/i.test(a.name) && !isGenericAbilityName(a.name) && !isWeaponKeywordExplanation(a.name, a.text))
     })).filter(group => group.abilities.length);
   if (!groups.length) return '';
   const item=a=>{
-    const badge=a.upgrade?'<span class="profile-upgrade">'+
-      (/upgrade/i.test(a.upgrade.name)?'Upgrade':'Enhancement')+' · '+escapeHtml(unit.name)+' · '+Number(a.upgrade.points||0)+' pts</span>':'';
     const title=a.name?'<b>'+escapeHtml(a.name)+'</b>':'';
     const body=a.text && a.text!==a.name?formatArmyRuleText(a.text,true):'';
-    return '<li>'+badge+title+body+'</li>';
+    return '<li>'+title+body+'</li>';
   };
   return '<div class="card-section"><h4>'+escapeHtml(heading)+'</h4><div class="ability-groups">'+groups.map(group=>{
     const show=shouldShowGroupedModelLabel({groupModel:group.model,heading,suppressModelLabels,groupCount:groups.length});
@@ -1414,7 +1425,7 @@ function unifiedDatasheetBody({entry,unit,leader,support,leaderWeapons,supportWe
     ${weaponSection('Ranged Weapons',allWeapons.filter(w=>w.type==='Ranged'))}
     ${weaponSection('Melee Weapons',allWeapons.filter(w=>w.type==='Melee'))}
     ${abilitiesHtml}
-    ${enhancement?`<div class="card-section"><h4>Enhancement</h4><div class="ability-group"><strong>${enhancement.name}</strong><p>${enhancement.text}</p></div></div>`:''}
+    ${[leader,support,unit].map(selectedUpgradePanels).join('')}
     ${rulesHtml}
     ${keywordFooter(unit,leader,support)}
     <p class="card-note">Imported from New Recruit. Verify the roster against the latest official publication.</p>`;
@@ -1835,7 +1846,7 @@ function createCard(entry, unit, renderMode='datasheet') {
   const header=clone.querySelector('.card-header');
   const showEmblem=renderMode==='print' ? cleanPrintSettings().emblem!==false : true;
   if(header && showEmblem){
-    const emblem=document.createElement('div'); emblem.className='chapter-emblem'; emblem.setAttribute('aria-label',`${factionNameFor(unit)} emblem`); emblem.innerHTML=chapterEmblemMarkup(chapterKey, `${factionNameFor(unit)} emblem`); header.append(emblem);
+    const emblem=document.createElement('div'); emblem.className='chapter-emblem'; emblem.setAttribute('aria-label',`${factionNameFor(unit)} emblem`); emblem.innerHTML=forgeLocalEmblem(entry,unit); header.append(emblem);
   }
   const leaderEntry = entry.leaderId ? state.roster.find(x => x.id === entry.leaderId) : null;
   const leader = leaderEntry ? unitById(leaderEntry.unitId) : null;
@@ -1909,7 +1920,7 @@ function createCard(entry, unit, renderMode='datasheet') {
 
 function weaponSection(title, weapons, extraClass='') {
   if (!weapons.length) return '';
-  return `<div class="card-section ${extraClass}"><h4>${title}</h4><table class="weapon-table"><colgroup><col class="weapon-name-col"><col><col><col><col><col><col></colgroup><thead><tr><th>Weapon</th><th>Rng</th><th>A</th><th>BS/WS</th><th>S</th><th>AP</th><th>D</th></tr></thead><tbody>${weapons.map(w=>`<tr><td><strong>${Number(w.count||1)>1?`<span class="weapon-count">${escapeHtml(w.count)}×</span> `:''}${escapeHtml(w.name)}</strong>${w.keywords?.length?`<div class="weapon-keywords">${w.keywords.map(k=>`<span>${escapeHtml(k)}</span>`).join('')}</div>`:''}</td><td>${escapeHtml(w.range)}</td><td>${escapeHtml(w.a)}</td><td>${escapeHtml(w.skill)}</td><td>${escapeHtml(w.s)}</td><td>${escapeHtml(w.ap)}</td><td>${escapeHtml(w.d)}</td></tr>`).join('')}</tbody></table></div>`;
+  return `<div class="card-section ${extraClass}"><h4>${title}</h4><table class="weapon-table"><colgroup><col class="weapon-name-col"><col><col><col><col><col><col></colgroup><thead><tr><th>Weapon</th><th>Rng</th><th>A</th><th>${weapons.every(w=>w.type==='Melee')?'WS':weapons.every(w=>w.type==='Ranged')?'BS':'BS/WS'}</th><th>S</th><th>AP</th><th>D</th></tr></thead><tbody>${weapons.map(w=>`<tr><td><strong>${Number(w.count||1)>1?`<span class="weapon-count">${escapeHtml(w.count)}×</span> `:''}${escapeHtml(w.name)}</strong>${w.keywords?.length?`<div class="weapon-keywords">${w.keywords.map(k=>`<span>${escapeHtml(k)}</span>`).join('')}</div>`:''}</td><td>${escapeHtml(w.range)}</td><td>${escapeHtml(w.a)}</td><td>${escapeHtml(w.skill)}</td><td>${escapeHtml(w.s)}</td><td>${escapeHtml(w.ap)}</td><td>${escapeHtml(w.d)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
 function renderCards() {
@@ -2198,9 +2209,17 @@ function bulletParagraphs(text='') {
 }
 function formatArmyRuleText(text='',compact=false){
   // Read indentation before any whitespace or Markdown cleanup.
-  const inline=value=>escapeHtml(value.replace(/\^\^|<\/?ins>/gi,''))
+  const markup=value=>escapeHtml(value.replace(/\^\^|<\/?ins>/gi,''))
     .replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>')
     .replace(/\[([A-Z][A-Z0-9 +'-]*)\]/g,'<span class="army-keyword">[$1]</span>');
+  const inline=value=>{
+    if(!compact)return markup(value);
+    const m=value.match(/^\s*(?:\*\*)?(timing|when|select|target|targets|result|effect|condition|conditions|restriction|restrictions|limits?|duration|trigger|cost|range|requirement|exception)(?:\*\*)?\s*:(?:\*\*)?\s*(.*)$/i);
+    if(!m)return markup(value);
+    const label=m[1].toLowerCase();
+    const field=({timing:'when',select:'target',result:'effect',targets:'target'})[label]||label;
+    return '<span class="ability-field"><span class="ability-label">'+field.toUpperCase()+'</span><span>'+markup(m[2])+'</span></span>';
+  };
   const blocks=[];
   let stack=[];
   for(const line of String(text||'').replace(/\t/g,'    ').split(/\r?\n/)){
@@ -2318,16 +2337,8 @@ function renderReference() {
   $('#coreStratagemList').innerHTML = core.map(stratagemCard).join('') || '<div class="empty">No Core Stratagems match the current filters.</div>';
   $('#referenceRules').innerHTML = detachments.map(det=>{
     const matching=(det.rules||[]).filter(r=>ruleMatchesSearch(r,search));
-    const catalogue=dedupeBy([...(det.enhancements||[]),...(det.bindings||[]),...(det.selectedEnhancements||[])],e=>slug(e.name.replace(/\s*\(?upgrade\)?$/i,'')));
-    const referenceCards=catalogue.filter(e=>ruleMatchesSearch(e,search)).map(e=>{
-      const selected=(det.selectedEnhancements||[]).find(x=>slug(x.name)===slug(e.name)||!!x.id&&x.id===e.id);
-      const label=e.kind==='binding'?'Required binding':'Enhancement';
-      const bearer=selected?' · ROSZ'+(selected.bearer?' · '+selected.bearer:''):'';
-      const difference=selected?.points!=null&&e.points!=null&&selected.points!==e.points?' · Library '+e.points+' pts':'';
-      return ruleCard({name:label+' · '+e.name+' · '+(selected?.points??e.points)+' pts'+bearer+difference,text:selected?.text||e.text},'enhancement-rule');
-    }).join('');
     const unique=(det.legacy?' · Legacy':'')+(/^New Recruit/.test(det.detachmentRuleSource||'')?' · ROSZ':' · Reference')+(det.tags?.length?' · Unique '+det.tags.join(', '):'');
-    return `<section class="detachment-reference-group"><div class="detachment-group-heading"><h3>${escapeHtml(det.name)}</h3><span>${Number(det.dp||0)} DP · ${escapeHtml(det.disposition||'')}${escapeHtml(unique)}</span></div>${matching.map(r=>ruleCard(r,'detachment-rule')).join('')||(referenceCards?'':'<div class="empty">No matching Detachment Rule.</div>')}${referenceCards}</section>`;
+    return `<section class="detachment-reference-group"><div class="detachment-group-heading"><h3>${escapeHtml(det.name)}</h3><span>${Number(det.dp||0)} DP · ${escapeHtml(det.disposition||'')}${escapeHtml(unique)}</span></div>${matching.map(r=>ruleCard(r,'detachment-rule')).join('')||'<div class="empty">No matching Detachment Rule.</div>'}</section>`;
   }).join('') || '<div class="empty">No detachments found.</div>';
   $('#stratagemList').innerHTML = detachments.map(det=>{
     const strats=filterStrats(det.stratagems||[]);

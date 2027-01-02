@@ -119,10 +119,11 @@
           <p id="afLayoutStatus" role="status"></p>
           <button type="button" id="afCheckLayout">Check all datasheets</button>
           <div id="afLayoutReport" role="status"></div>
-          <label class="toggle-row"><input type="checkbox" id="printThemeEmblem" checked><span>Chapter emblem</span></label>
+          <label class="toggle-row"><input type="checkbox" id="printThemeEmblem" checked><span>Faction or Chapter emblem</span></label>
           <label class="toggle-row" id="printThemeFrameRow"><input type="checkbox" id="printThemeFrame" checked><span>A4 artwork border</span></label>
           <label>Background<select id="printThemeBackground"><option value="parchment">Parchment</option><option value="white">White</option><option value="chapter">Chapter light</option></select></label>
           <label>Output<select id="printThemeLayout"><option value="a4-single">1 datasheet — A4 portrait</option><option value="a4-two-a5">2 datasheets — A5 landscape on 1 A4 · clean datasheet</option></select></label>
+          <label>Preview size<select id="afPreviewSize"><option value="page">Fit page</option><option value="width">Fit width</option></select></label>
           <p class="muted" id="printThemeFormatHint">A4 can use Chapter artwork. A5 always uses the clean datasheet layout without artwork.</p>
         </section>
         <section class="panel preview-panel clean-print-preview-panel"><div class="section-head preview-heading"><div><p class="eyebrow">LIVE PRINT PREVIEW</p><h3 id="printPreviewTitle">Datasheet</h3></div><span id="printPreviewBadge" class="badge">A4 portrait</span></div><div id="themePreview" class="clean-print-preview"></div></section>
@@ -140,7 +141,6 @@
           <label class="pack-option"><input type="checkbox" data-pack-section="army-rules" checked><span><strong>Army & detachment rules</strong><small>Only rules relevant to the imported roster.</small></span></label>
           <label class="pack-option"><input type="checkbox" data-pack-section="core-stratagems" checked><span><strong>Core Stratagems</strong><small>Phase, command points and effects.</small></span></label>
           <label class="pack-option"><input type="checkbox" data-pack-section="detachment-stratagems" checked><span><strong>Detachment Stratagems</strong><small>Selected detachment reference cards.</small></span></label>
-          <label class="pack-option"><input type="checkbox" data-pack-section="enhancements" checked><span><strong>Enhancements</strong><small>Only selected enhancements in the army.</small></span></label>
           <label class="pack-option"><input type="checkbox" data-pack-section="keywords" checked><span><strong>Keyword reference</strong><small>Definitions from the imported roster.</small></span></label>
           <label>Datasheet format<select id="bkFormat"><option value="a4-single">A4 portrait</option><option value="a4-two-a5">Two A5 cards per A4 sheet</option></select></label>
           <details id="bkOrder"><summary>Datasheet order</summary><div id="bkRows"></div></details>
@@ -173,6 +173,7 @@
   <script src="src/libraries/factions/necrons-rules-library.js"></script>
   <script src="src/libraries/factions/current-rules-library.js"></script>
   <script src="src/libraries/art/a4-frame-engine.js"></script>
+  <script src="src/features/print-emblems.js"></script>
   <script src="src/features/print-layout.js"></script>
   <script src="src/features/army-book.js"></script>
   <script src="src/core/app.js"></script>

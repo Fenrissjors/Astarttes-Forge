@@ -101,6 +101,7 @@ function forgeFrameFor(entry,unit){
 
 function forgePlaceFrame(page,art){
   page.classList.add('af-framed');
+  page.querySelector('.af-head').querySelector('img')?.remove();
   page.dataset.frameName=art.name;
   page.dataset.frameKey=art.key;
   const image=document.createElement('img');
@@ -240,6 +241,9 @@ function forgePrintPages(entry,stage){
   return pages;
 }
 
+function forgePreviewScale(width,height,available,limit){
+  return Math.min(1,Math.max(1,available-2)/Math.max(1,width),limit>2?(limit-2)/Math.max(1,height):1);
+}
 let forgePreviewId='',forgePreviewObserver;
 function forgeRenderGallery(keepReport=false){
   const preview=document.getElementById('themePreview');
@@ -270,7 +274,7 @@ function forgeRenderGallery(keepReport=false){
   forgePreviewObserver?.disconnect();
   preview.replaceChildren();
   preview.classList.add('af-gallery');
-  preview.scrollTop=0;
+  preview.scrollTop=0;preview.scrollLeft=0;
   if(!entries.length){
     title.textContent='Datasheet';badge.textContent='';status.textContent='';
     preview.textContent='Import a roster to preview its datasheets.';return;
@@ -301,19 +305,24 @@ function forgeRenderGallery(keepReport=false){
       shell.className='true-print-preview-shell';
       shell.append(card);preview.append(shell);return shell;
     });
-    let lastWidth=0;
+    const zoom=document.getElementById('afPreviewSize');
+    let lastWidth=0,lastHeight=0;
     const resize=()=>{
-      if(lastWidth===preview.clientWidth||!preview.clientWidth)return;
-      lastWidth=preview.clientWidth;
+      if(!preview.clientWidth||(lastWidth===preview.clientWidth&&lastHeight===window.innerHeight))return;
+      lastWidth=preview.clientWidth;lastHeight=window.innerHeight;
+      const style=getComputedStyle(preview);
+      const available=lastWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+      const heightLimit=parseFloat(style.maxHeight)-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom);
       shells.forEach((shell,i)=>{
         const card=cards[i];
-        const scale=Math.min(1,Math.max(1,preview.clientWidth-26)/Math.max(1,card.offsetWidth));
-        shell.style.width=card.offsetWidth*scale+'px';
-        shell.style.height=card.offsetHeight*scale+'px';
+        const scale=forgePreviewScale(card.offsetWidth,card.offsetHeight,available,zoom.value==='width'?0:heightLimit);
+        shell.style.width=Math.ceil(card.offsetWidth*scale)+'px';
+        shell.style.height=Math.ceil(card.offsetHeight*scale)+'px';
         card.style.transform='scale('+scale+')';
         card.style.transformOrigin='top left';
       });
     };
+    zoom.onchange=()=>{lastWidth=0;preview.scrollTop=0;resize()};
     resize();
     if(typeof ResizeObserver==='function'){
       forgePreviewObserver=new ResizeObserver(resize);forgePreviewObserver.observe(preview);

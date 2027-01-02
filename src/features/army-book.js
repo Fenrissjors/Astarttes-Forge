@@ -1,7 +1,7 @@
 // Forge Army Pack. A sheet is always a physical A4 page, including paired A5 cards.
 const ForgeBook=(()=>{
   const names={cover:'Army cover',contents:'Contents',overview:'Army overview','army-rules':'Army & detachment rules',
-    enhancements:'Selected enhancements','core-stratagems':'Core Stratagems','detachment-stratagems':'Detachment Stratagems',
+    'core-stratagems':'Core Stratagems','detachment-stratagems':'Detachment Stratagems',
     keywords:'Keyword reference',datasheets:'Datasheets'};
   const esc=v=>escapeHtml(String(v??''));
   const byId=id=>document.getElementById(id);
@@ -69,10 +69,9 @@ const ForgeBook=(()=>{
     return {
       overview:data.rows.map(group=>card('',group.map(r=>'<div class="bk-unit"><div>'+
         (r.role?'<small>'+esc(r.role)+' · </small>':'')+'<strong>'+esc(r.name)+'</strong>'+(r.warlord?' <b class="bk-tag">WARLORD</b>':'')+
-        (r.upgrades.length?'<div>'+esc(r.upgrades.join(' · '))+'</div>':'')+(r.carrier?'<div>Embarked in '+esc(r.carrier)+'</div>':'')+'</div><b>'+r.points+' pts</b></div>').join(''))),
+        (r.carrier?'<div>Embarked in '+esc(r.carrier)+'</div>':'')+'</div><b>'+r.points+' pts</b></div>').join(''))),
       'army-rules':[...rosterArmyRules(dets,state.importedRules||[]).map(r=>card(r.name,formatOfficialRuleText(r.text,true))),
         ...dets.flatMap(d=>(d.rules||[]).map(r=>rule(d.name+' · ',r)))],
-      enhancements:data.upgrades.map(e=>card(e.name+' · '+e.points+' pts','<b>'+esc(e.owner)+'</b>'+formatArmyRuleText(e.text||'No description in this export.'))),
       'core-stratagems':coreStratagems.map(s=>strat(s)),
       'detachment-stratagems':dets.flatMap(d=>(d.stratagems||[]).map(s=>strat(s,d.name+' · '))),
       keywords:data.terms.map(r=>card(r.name,formatArmyRuleText(r.text)))

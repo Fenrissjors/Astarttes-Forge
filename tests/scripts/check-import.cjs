@@ -50,6 +50,10 @@ if(process.argv[4]==='datasheets'){
  assert.equal(cx.invalidAttachmentEntries().length,0);
  const frame=['black-templars','blood-angels','dark-angels','imperial-fists',null,'orks','space-wolves','tyranids','ultramarines'][i];
  for(const entry of r.entries)assert.strictEqual(cx.forgeFrameFor(entry,r.units[r.entries.indexOf(entry)])?.key??null,frame,r.catalogue);
+ assert(!('enhancements' in refs));
+ assert(!elements['#referenceRules'].innerHTML.includes('enhancement-rule'));
+ const emblem=cx.forgeLocalEmblem(r.entries[0],r.units[0]);
+ assert(emblem.includes('data:image/svg+xml')&&emblem.includes('alt="'+(frame||'necrons').replace(/-/g,' ')+'"'));
  const parts=[];
  for(const entry of r.entries){
    if(r.entries.some(x=>x.leaderId===entry.id||x.supportId===entry.id))continue;
@@ -70,6 +74,14 @@ if(process.argv[4]==='datasheets'){
  const html=parts.join('');
  assert.equal(parts.length,expected.units-expected.links.length);
  assert.equal((html.match(/class="profile-upgrade"/g)||[]).length,expected.upgrades);
+ if(r.points===2430){
+   assert.equal((html.match(/Howlmaw/g)||[]).length,1);
+   assert(!/Grimnar.s Mark|Chariots of the Storm/.test(html));
+   const how=html.split('Enhancement · Howlmaw')[1].split('</ul>')[0];
+   for(const name of ['RESTRICTION','LIMITS','WHEN','TARGET','EFFECT'])assert(how.includes('>'+name+'</span>'),name);
+   assert(how.includes("−1")&&how.includes("6&quot;")&&how.includes("optional"));
+   assert(!html.includes('BS/WS')&&html.includes('<th>WS</th>')&&html.includes('<th>BS</th>'));
+ }
  if(r.points===2915)for(const model of ['Ravenwing Apothecary','Ravenwing Champion','Ravenwing Ancient'])assert(html.includes(model));
  if(r.points===3000){
    const trakks=r.units.find(u=>u.name==='Wartrakks');
@@ -129,9 +141,9 @@ console.log('Inspector',info.meta.gameSystemRevision,info.warnings);
 assert.equal(r.points,modern?2430:2240);assert.equal(r.restoredLeaders,modern?5:0);
 assert.equal(r.units.length,17);assert.equal(r.detachmentData.selectedEnhancements.length,2);
 assert.equal(r.units.find(u=>u.name==='Redemptor Dreadnought').points,modern?190:205);
-const upgradeCards=vm.runInContext("ForgeBook.references(ForgeBook.inventory(printableEntries())).enhancements",cx);
+const upgradeCards=r.units.map(u=>cx.selectedUpgradePanels(u)).filter(Boolean);
 assert.equal(upgradeCards.length,2);
-assert(upgradeCards.some(card=>card.title.endsWith(modern?"20 pts":"25 pts")));
+assert(upgradeCards.some(card=>card.includes(modern?"20 pts":"25 pts")));
 for(const [j,k] of [[11,0],[12,2],[10,3],[7,4],[6,5]])assert.equal(r.entries[j].leaderId,modern?r.entries[k].id:'');
 assert.equal(cx.invalidAttachmentEntries().length,0);
 const army=elements['#armyRules'].innerHTML;

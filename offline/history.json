@@ -1,5 +1,9 @@
 [
   {
+    "version":"4.10.2",
+    "notes":"Datasheets use labelled ability text and separate imported enhancements on their bearers. Clean cards include offline emblems. Preview fits full A4 and A5 pages or their width."
+  },
+  {
     "version": "4.10.1",
     "notes": "Restores the print companion workflow. The live battle tab and counters have been removed. Army Pack, Rules & Stratagems, A4 and A5 printing remain available."
   },

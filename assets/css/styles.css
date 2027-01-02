@@ -3791,3 +3791,22 @@ body[data-card-background="white"] .data-card{background:#fff!important}body[dat
  body.bk-print .bk-sheet{break-inside:avoid;break-after:page}
  body.bk-print .bk-sheet:last-child{break-after:auto}
 }
+
+/* Preview shells follow the measured sheet. The earlier 760px cap cut off A4 and A5. */
+#themePreview.af-gallery .true-print-preview-shell{max-width:none!important;min-width:0;justify-self:center;flex:none}
+#themePreview.af-gallery{min-width:0;max-width:100%;justify-content:start;scrollbar-gutter:stable;min-height:0}
+.clean-print-preview-panel{min-width:0}
+@media screen and (max-width:860px){.clean-theme-grid{grid-template-columns:minmax(0,1fr)!important}}
+.af-page .af-head img{display:block;object-fit:contain;filter:none;padding:0}
+.af-page.af-framed .af-head img{display:none}
+.af-page .af-weapon-name-col{width:37%}
+.af-page .af-weapon-table col:nth-child(2){width:14%}
+.af-page .af-weapon-table :is(td,th):nth-child(2),.af-page .af-weapon-table th{white-space:nowrap;overflow-wrap:normal}
+.af-page .af-weapon-table th{font-size:.94em}
+.af-page .af-ability-list>li>b,.data-card .ability-list>li>b{display:block;margin-bottom:.17em}
+.data-card .ability-list{list-style:none!important;padding-left:0!important}
+.data-card .ability-list>li+li{border-top:1px solid #7775;padding-top:.32em;margin-top:.32em}
+.af-page .af-ability-field,.data-card .profile-description .ability-field{display:block;line-height:1.24;padding:.1em 0;overflow-wrap:anywhere}
+.af-page .af-ability-label,.data-card .profile-description .ability-label{display:inline-block;font-size:.84em;font-weight:800;letter-spacing:.025em;margin-right:.55em;border-bottom:1px solid currentColor}
+.af-page .af-selected-upgrade,.data-card .selected-upgrade{border-left:.8mm solid var(--af-accent,var(--card-accent,#923429))}
+.af-page .af-selected-upgrade .af-profile-upgrade,.data-card .selected-upgrade .profile-upgrade{border:0;background:none;margin:0 0 .28em;padding:0 0 .18em;border-bottom:1px solid #7776}
