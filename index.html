@@ -8,7 +8,6 @@
   <link rel="stylesheet" href="assets/css/datasheet-color-overrides.css" />
   <link rel="stylesheet" href="assets/css/stratagem-phase-presentation.css" />
   <link rel="stylesheet" href="assets/css/uniform-app-presentation.css" />
-  <link rel="stylesheet" href="assets/css/battle-reference.css" />
 </head>
 <body>
   <header class="topbar">
@@ -19,7 +18,6 @@
     <button class="tab active" data-view="builder">Army Forge</button>
     <button class="tab" data-view="cards">Datasheets</button>
     <button class="tab" data-view="reference">Rules & Stratagems</button>
-    <button class="tab" data-view="battle">Battle Reference</button>
     <button class="tab" data-view="theme">Themes</button>
     <button class="tab" data-view="print-center">Forge Army Pack</button>
   </nav>
@@ -111,28 +109,6 @@
         <section class="panel rules-column"><p class="eyebrow">STRATAGEMS</p><h2>Core Stratagems</h2><div id="coreStratagemList" class="stratagem-list"></div><h2 class="reference-subhead">Detachment Stratagems</h2><div id="stratagemList" class="stratagem-list"></div></section>
       </div>
     </section>
-    <section id="battle" class="view">
-      <div class="panel br-desk">
-        <div class="br-header">
-          <div><p class="eyebrow">BATTLE REFERENCE</p><h2 id="brArmy"></h2><p id="brNotice" class="muted"></p></div>
-          <div class="br-track">
-            <div><span>Round</span><button id="brBack" data-br="round" data-val="-1" aria-label="Previous round">−</button><output id="brRound"></output><button data-br="round" data-val="1" aria-label="Next round">+</button></div>
-            <div><span>CP</span><button id="brMinus" data-br="cp" data-val="-1" aria-label="Spend one command point">−</button><output id="brCP"></output><button data-br="cp" data-val="1" aria-label="Add one command point">+</button></div>
-            <button data-br="reset" class="ghost">New battle</button>
-          </div>
-        </div>
-        <div id="brGroups" class="br-row" role="group" aria-label="Card type"></div>
-        <div id="brTiming">
-          <div class="br-header"><div id="brTurns" class="br-row" role="group" aria-label="Turn"></div>
-            <select id="brSource" aria-label="Stratagem source"><option value="all">Core + detachment</option><option value="core">Core only</option><option value="detachment">Detachment only</option></select>
-          </div>
-          <div id="brPhases" class="br-row" role="group" aria-label="Phase"></div>
-          <p class="muted">Includes Any phase. Unspecified turns appear on both sides. Check each card’s timing and target before use.</p>
-        </div>
-        <div class="br-header br-search"><input type="search" id="brSearch" aria-label="Search current cards" placeholder="Search these cards by name, unit or effect"><button data-br="clear">Show everything</button><output id="brCount" aria-live="polite"></output></div>
-      </div>
-      <div id="brCards"></div>
-    </section>
     <section id="theme" class="view">
       <div class="theme-toolbar panel"><div><p class="eyebrow">PRINT APPEARANCE</p><h2>Print Preview</h2><p class="muted">This preview uses the exact same datasheet renderer as Forge Army Pack.</p></div></div>
       <div class="theme-grid clean-theme-grid">
@@ -199,7 +175,6 @@
   <script src="src/libraries/art/a4-frame-engine.js"></script>
   <script src="src/features/print-layout.js"></script>
   <script src="src/features/army-book.js"></script>
-  <script src="src/features/battle-reference.js"></script>
   <script src="src/core/app.js"></script>
   <script src="src/features/orks-phase2-runtime.js"></script>
   <script src="src/features/tyranids-phase2-runtime.js"></script>

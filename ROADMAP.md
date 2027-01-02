@@ -1,5 +1,9 @@
 # Roadmap
 
+## Product scope
+
+Astartes Forge is a print companion. Prioritise roster import, accurate rules, readable datasheets, artwork, print preview and PDF army packs. Keep live match tracking, round counters and command point management out of the app.
+
 ## Current milestone — v4.1 Multifaction Production
 
 Astartes Forge has now proven its shared import, keyword, datasheet, rules, theme, artwork and print architecture across three substantially different factions:

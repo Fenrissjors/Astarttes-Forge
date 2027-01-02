@@ -421,7 +421,6 @@ function switchView(id) {
   $$('.view').forEach(v => v.classList.toggle('active-view', v.id === id));
   if (id === 'cards') renderCards();
   if (id === 'reference') renderReference();
-  if (id === 'battle') BattleReference.open();
   if (id === 'theme') renderThemeTargets();
   if (id === 'print-center') renderPrintCenter();
   if(id==='theme'){ bindCleanPrintControls(); syncCleanPrintControls(); renderThemePreview(); }
@@ -818,7 +817,6 @@ function renderAll() {
   renderSafely('Validation', renderValidation);
   renderSafely('Datasheets', renderCards);
   renderSafely('Rules & Stratagems', renderReference);
-  renderSafely('Battle Reference', BattleReference.open);
   renderSafely('Theme targets', renderThemeTargets);
   renderSafely('Theme controls', syncThemeControls);
   renderSafely('Theme preview', renderThemePreview);

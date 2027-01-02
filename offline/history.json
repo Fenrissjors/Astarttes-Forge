@@ -1,5 +1,9 @@
 [
   {
+    "version": "4.10.1",
+    "notes": "Restores the print companion workflow. The live battle tab and counters have been removed. Army Pack, Rules & Stratagems, A4 and A5 printing remain available."
+  },
+  {
     "version": "4.10.0",
     "notes": "Battle Reference adds phase and turn filters, searchable roster cards, saved favourites and manual round and CP counters. Your battle is stored locally for the current import."
   },
